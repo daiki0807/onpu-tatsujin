@@ -7,7 +7,7 @@ import { InstrumentType, MeasureBanner, MelodyEvent } from '../types/music';
 
 /**
  * コンサートホール・リバーブ＆物理倍音合成による高音質 Web Audio エンジン
- * 外部音声ファイル不要で、生楽器のような深みと温かみのある音をリアルタイム生成する
+ * 打音はサンプルを優先し、読み込み前や失敗時は合成音で即座に応答する。
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -16,6 +16,7 @@ class SoundEngine {
   private masterBus: GainNode | null = null;
   private output: AudioNode | null = null;
   private reverbSend: GainNode | null = null;
+  private alternateClap = false;
   private instrument: InstrumentType = 'taiko';
   /** scheduleGroup の実行中だけ、音の行き先をまとめて差し替える */
   private group: { dry: GainNode; wet: GainNode } | null = null;
@@ -245,6 +246,23 @@ class SoundEngine {
   public playTaikoDon(atTime?: number, isTeacher = false): void {
     const ctx = this.getContext();
     const t = atTime ?? ctx.currentTime;
+
+    const instrument = isTeacher ? 'taiko' : this.instrument;
+    const clap = instrument === 'clap';
+    const id = clap && this.alternateClap && sfxBank.has('clap2') ? 'clap2' : instrument;
+    if (sfxBank.has(id)) {
+      // 予約したお手本も音声時計で鳴らす。木琴は音程を固定し、太鼓と手拍子だけ微妙に変える。
+      const rate = instrument === 'marimba' ? 1.25
+        : (clap ? 1 : isTeacher ? 1.04 : 0.87) * (0.985 + Math.random() * 0.03);
+      const volume = isTeacher ? 0.66 : clap ? 1 : 0.94;
+      const bus = ctx.createGain();
+      this.connectOutput(bus, clap ? 0.32 : 0.16);
+      if (sfxBank.play(ctx, bus, id, { atTime: t, rate, volume })) {
+        if (clap) this.alternateClap = !this.alternateClap;
+        return;
+      }
+      bus.disconnect();
+    }
 
     if (!isTeacher && this.instrument === 'marimba') {
       this.playMarimbaHit(ctx, t);

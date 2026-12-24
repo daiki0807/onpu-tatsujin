@@ -1,3 +1,7 @@
+# Instrument hits
+
+Sound generated the isolated taiko, marimba and hand clap effects. The WAV files are trimmed, level-adjusted mono PCM at 24 kHz. The two claps are separate takes.
+
 # CC0 Sound Effects
 
 All `.mp3` files in this directory are derived from **CC0 1.0 Universal (Public Domain)** audio assets sourced from:

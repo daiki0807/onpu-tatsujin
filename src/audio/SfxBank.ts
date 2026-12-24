@@ -1,8 +1,10 @@
 /**
- * CC0 実録効果音（public/sfx/*.mp3）の非同期プリロード＆再生バンク
+ * 打音と効果音（public/sfx）の非同期プリロード＆再生バンク
  * 読み込み失敗時や未完了時は false を返し、Web Audio 合成音へフォールバックする
  */
+const HIT_IDS = ['taiko', 'marimba', 'clap', 'clap2'] as const;
 export const SFX_IDS = [
+  ...HIT_IDS,
   'sword_slash',
   'sword_slash_heavy',
   'sword_draw',
@@ -51,7 +53,8 @@ class SfxBank {
     const promise = (async () => {
       try {
         if (typeof fetch !== 'function' || typeof document === 'undefined') return null;
-        const url = new URL(`sfx/${id}.mp3`, document.baseURI).href;
+        const ext = HIT_IDS.some(hit => hit === id) ? 'wav' : 'mp3';
+        const url = new URL(`sfx/${id}.${ext}`, document.baseURI).href;
         const res = await fetch(url);
         if (!res.ok) return null;
         const arr = await res.arrayBuffer();
