@@ -1,0 +1,129 @@
+.adventure-links,.adventure nav{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 16px}
+.adventure-links button,.adventure main button,.reward button{border-radius:18px;padding:11px 12px;min-height:46px;font-weight:900;font-size:1rem;background:#116560;color:white;box-shadow:0 4px #073841}
+.adventure-links .adv-tile{
+ position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+ padding:12px 8px 11px;border-radius:22px;border:2.5px solid #fde68a;color:#fffdf5;
+ text-shadow:0 2px 3px rgba(24,10,18,.42);
+ transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease,filter .16s ease;
+}
+.adventure-links .adv-tile::before{
+ content:'';position:absolute;inset:0 0 52% 0;pointer-events:none;
+ background:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,.04) 100%);
+}
+.adventure-links .adv-tile:hover{transform:translateY(-3px);filter:brightness(1.06)}
+.adventure-links .adv-tile:active{transform:translateY(3px)}
+.adventure-links .adv-map{background:linear-gradient(180deg,#ef5a3d 0%,#c73322 60%,#921c15 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 6px 0 #6e1612,0 12px 20px rgba(0,0,0,.32)}
+.adventure-links .adv-ear{background:linear-gradient(180deg,#25b6ad 0%,#0f7e77 60%,#0a5552 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.32),0 6px 0 #073b3a,0 12px 20px rgba(0,0,0,.30)}
+.adventure-links .adv-pet{background:linear-gradient(180deg,#f58eb2 0%,#d14c7e 60%,#9c2856 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.34),0 6px 0 #6e1a3b,0 12px 20px rgba(0,0,0,.30)}
+.adventure-links .adv-daily{background:linear-gradient(180deg,#fbbf24 0%,#e08510 60%,#b45309 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.40),0 6px 0 #78350f,0 12px 20px rgba(0,0,0,.30)}
+.adv-tile-icon{
+ position:relative;z-index:1;display:grid;place-items:center;width:54px;height:54px;
+ transition:transform .18s cubic-bezier(.22,1,.36,1);
+}
+.adventure-links .adv-tile:hover .adv-tile-icon{transform:translateY(-2px) scale(1.1) rotate(-3deg)}
+.adv-tile-icon .game-icon{width:50px;height:50px;filter:drop-shadow(0 5px 6px rgba(24,10,28,.45))}
+.adv-tile-label{position:relative;z-index:1;font-size:clamp(.84rem,1.35vw,1.02rem);font-weight:900;line-height:1.2;white-space:nowrap}
+.adventure nav button[aria-pressed=true]{background:#b53823;color:white;box-shadow:0 4px #772417}
+.adventure nav button .game-icon{width:1.65em;height:1.65em;vertical-align:-.42em}
+.adventure button:disabled{cursor:default}
+.adventure main button:enabled:active{transform:translateY(3px);box-shadow:none}
+.adventure{background:radial-gradient(ellipse at 50% 140%,#bd4735,transparent 71%),#192342;color:#26314b}
+.adventure main{width:min(960px,96%);margin:12px auto;text-align:center}
+.adventure main section{background:#fff8e5;border:3px solid #ffca72;border-radius:24px;padding:15px;box-shadow:0 9px #221832}
+.adventure h2,.adventure p{margin:0 0 10px}
+.adventure h2 small{font-size:1rem;color:#9b3d20}
+.adventure footer{color:#fff4d3;margin:20px 0;font-size:.88rem}
+.xp-line,.mission{display:flex;align-items:center;justify-content:center;gap:12px}
+.xp-line{color:#fff0cd;padding:4px 0 16px}
+.adventure progress{accent-color:#ee7321;max-width:28vw;height:18px}
+.journey{position:relative;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;align-items:center;justify-items:center;height:clamp(315px,50vh,480px);background:linear-gradient(#88d6f2,#ffedbd);border-radius:18px;overflow:hidden}
+.journey > svg{position:absolute;inset:0}
+.adventure .journey button{position:relative;background:#ffffee;color:#282c42;box-shadow:0 5px #694426;display:grid;gap:4px;border:3px solid #d99636;min-width:68%}
+.journey button:nth-of-type(4){grid-area:2/3}
+.journey button:nth-of-type(5){grid-area:2/2}
+.journey button span{display:grid;place-items:center;font-size:2.4rem;line-height:1.1}
+.journey button span .game-icon{width:56px;height:56px;filter:drop-shadow(0 4px 6px rgba(32,18,12,.38))}
+.adventure .journey button.here{background:#a03123;color:white;outline:4px solid #ffe679}
+.adventure .journey button:disabled{background:#e2ebdf;color:#505763;border-color:#81927d;box-shadow:0 4px #596c58}
+.journey button:disabled span{filter:grayscale(.85)}
+.wardrobe{display:flex;gap:30px;align-items:center;justify-content:center;padding:18px 0}
+.pet-preview{position:relative;overflow:hidden;cursor:pointer;display:grid;place-items:center;font-size:6rem;width:296px;height:242px;border-radius:36px;background:radial-gradient(ellipse at 50% 42%,#fffde4,#ffd781 74%,#f5b856 100%);box-shadow:inset 0 -8px 18px rgba(217,119,6,.24),0 6px 16px rgba(120,53,15,.16);margin-bottom:12px;transition:transform .16s cubic-bezier(.22,1,.36,1)}
+.pet-preview:hover{transform:scale(1.02)}
+.pet-preview canvas{display:block;width:100%;height:100%}
+.wardrobe input{padding:10px;border:2px solid #ce814b;border-radius:12px;width:10em;font-size:1.05rem}
+.wardrobe fieldset{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px 0;border:2px solid #f6d7a2;border-radius:16px;font-weight:bold}
+.wardrobe fieldset button{width:50px;padding:0;text-shadow:0 1px 4px black}
+.wardrobe .ornaments button,.wardrobe .taiko-shapes button{width:auto;padding:8px 14px;font-size:.92rem}
+.wardrobe .taiko-shapes button{background:#8c3a1f;box-shadow:0 4px #561f0e}
+.wardrobe .taiko-shapes button[aria-pressed=true]{background:#c94d1e}
+.wardrobe fieldset legend .game-icon{width:1.25em;height:1.25em;vertical-align:-.22em}
+.wardrobe button[aria-pressed=true]{outline:3px solid #f39825;outline-offset:2px}
+.ear-levels{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:16px}
+.ear-levels button{min-height:106px}
+.ear-levels b{display:block;color:#ffe786;font-size:1.45rem}
+.mission{padding:20px 8px;flex-wrap:wrap;border-top:2px dashed #f0d59c}
+.mission b:first-child{min-width:245px;text-align:left}
+.puzzle button,.reward button{margin:6px}
+.puzzle button:disabled{opacity:.55}
+.answer{display:flex;justify-content:center;gap:10px;margin:24px auto}
+.answer b{padding:18px 0;background:#ffe8ab;width:min(20vw,116px);border-radius:14px}
+.answer b.now{background:#ed8030;color:#241834;outline:3px solid #92351c}
+.blind-lane{background:#121e37;color:#ffebaf;display:grid;place-items:center;height:100%;min-height:118px;font-weight:900;font-size:1.3rem}
+.blind-cue{display:inline-flex;align-items:center;gap:10px;animation:blindCuePop .24s cubic-bezier(.22,1.25,.36,1) both}
+@keyframes blindCuePop{from{opacity:.3;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.reward,.hold-review{padding:12px;margin:12px auto;border-radius:18px;background:#fff3ca;color:#753d13;text-align:center}
+.hold-review{background:#f1f6ff;color:#193556}
+.hold-review h3{margin:0 0 8px}
+.hold-review>div{padding:10px;border-top:1px solid #ccdbea}
+.hold-review label{display:grid;grid-template-columns:4em 1fr 5em;align-items:center;gap:6px;font-size:.9rem;margin-top:6px}
+.hold-review span{display:block;background:#d9e0ec;border-radius:6px;overflow:hidden}
+.hold-review i{display:block;height:14px;background:#147560}
+.hold-review label+label i{background:#d45f1d}
+@media(max-width:720px){
+ .adventure-links,.adventure nav{grid-template-columns:1fr 1fr;gap:9px}
+ .adventure-links .adv-tile{padding:9px 6px 8px}
+ .adv-tile-icon{width:46px;height:46px}
+ .adv-tile-icon .game-icon{width:44px;height:44px}
+ .adv-tile-label{font-size:.86rem}
+ .adventure nav button{padding:8px 2px;font-size:.84rem}
+ .journey button span .game-icon{width:44px;height:44px}
+ .adventure main section{padding:10px 6px}
+ .adventure .journey button{min-width:0;width:92%;padding:9px 1px;font-size:.79rem}
+ .journey small{font-size:.66rem}
+ .wardrobe{flex-direction:column;gap:16px}
+ .pet-preview{width:258px;height:188px;margin:0 auto 10px}
+ .wardrobe fieldset{gap:7px;padding:9px 4px}
+ .wardrobe fieldset button{width:44px}
+ .wardrobe .ornaments button,.wardrobe .taiko-shapes button{width:auto;padding:7px 10px;font-size:.82rem}
+ .ear-levels{padding:8px;grid-template-columns:1fr}
+ .ear-levels button{min-height:64px}
+ .ear-levels b{display:inline;margin-right:10px}
+ .mission b:first-child{text-align:center;width:100%}
+ .xp-line{font-size:.82rem}
+}
+.hold-review span{position:relative}
+.hold-review span:after{content:'';inset:0;position:absolute;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#ffffffcf calc(25% - 2px) 25%)}
+.hold-review>div{max-width:680px;margin:auto}
+@media(max-width:460px){
+ .journey{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);height:450px}
+ .journey button:nth-of-type(3){grid-area:2/2}
+ .journey button:nth-of-type(4){grid-area:2/1}
+ .journey button:nth-of-type(5){grid-area:3/1}
+ .journey > svg path:last-child,.journey > svg path:nth-last-child(2){display:none}
+ .adventure .journey button{min-height:118px}
+ .adventure .header-center-title{font-size:.84rem}
+}
+.wardrobe fieldset.ornaments {display:grid;grid-template-columns:repeat(2,1fr)}
+.wardrobe fieldset.ornaments button {width:auto;font-size:.93rem;text-shadow:none}
+.wardrobe .ornaments button:disabled {background:#514865;color:white;opacity:.78}
+
+.wardrobe fieldset.moon-rewards{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#30174e;
+  border:2px solid #ecac35;color:#fff3d5;padding:8px 10px 10px;gap:9px
+}
+.moon-rewards legend{background:#30174e;color:#ffdf83;border-radius:12px;padding:3px 12px}
+.moon-rewards .game-icon{width:1.3em;height:1.3em;vertical-align:-.28em}
+.wardrobe fieldset.moon-rewards button{width:auto;font-size:clamp(.81rem,3.7vw,.96rem);background:#6c3686;box-shadow:0 3px #1c0c27;text-shadow:none}
+.wardrobe .moon-rewards button:disabled{background:#48405d;color:#ede6f4}
+.wardrobe .moon-rewards button[aria-pressed=true]{background:linear-gradient(#fff19a,#ffba39);color:#481f23;outline:2px solid #ffda6a}
+.moon-rewards small{grid-column:1/-1;font-size:.8rem}

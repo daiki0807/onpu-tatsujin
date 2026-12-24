@@ -1,0 +1,653 @@
+.adventure main button.boss-entry {
+  width:100%; margin:0 0 16px; color:#fff7d8; border:2px solid #ffbc42;
+  background:linear-gradient(115deg,#781734,#bb3621,#80132b);box-shadow:0 4px #55182e;
+  font-size:1.15rem;
+}
+.boss-entry small {display:block;font-size:.82rem;margin-top:4px}
+.boss-hp,.power,.call {
+  display:flex;align-items:center;gap:10px;font-weight:900;color:#fff8da;
+  white-space:nowrap;font-size:clamp(14px,1.75vw,24px);
+}
+.boss-hp {flex:1;max-width:53%;margin:0 2%}
+.boss-hp span,.power span {
+  flex:1;overflow:hidden;display:block;height:1.06em;border-radius:40px;padding:2px;
+  border:2px solid #ffbd62;background:#290f24;
+}
+.boss-hp i,.power i {display:block;height:100%;border-radius:40px;transition:width .28s;background:linear-gradient(#ffe590,#ff7024 46%,#ed2629 88%)}
+.boss-game .matsuri {background:linear-gradient(#713254,#fc805f 39%,#ffce76)}
+.boss-game .torii {right:25%;bottom:31%;height:51%}
+.boss-game .matsuri:after {content:'';position:absolute;inset:69% 0 0;background:
+ radial-gradient(ellipse 15% 12% at 84% 48%,#0c081efc,transparent),
+ radial-gradient(ellipse 9% 9% at 16% 48%,#120d20,transparent),
+ linear-gradient(transparent,#56344a 44%,#17172f)}
+.boss-game .taiko-3d-stage {container-type:size}
+.battle-fx {position:absolute;inset:0;pointer-events:none;--y:65%;--size:min(28cqw,47cqh)}
+.call,.power {position:absolute;bottom:3%;height:9%;border-radius:44px;
+  padding:0 1.6%;background:#10152eea;border:1.5px solid #ffcf70;font-size:clamp(13px,3.8cqh,25px)}
+.call {left:50%;transform:translateX(-50%);color:#ffd483}
+.call.playing {color:white;background:#9c281a}
+.power {left:2%;width:28%;height:7%;bottom:4%;font-size:clamp(11px,3cqh,19px);box-shadow:0 0 15px #ff921555}
+.power span {padding:0;border:none;background:#513129}
+.power i {background:linear-gradient(white,#ffe326 50%,#ff8f14);box-shadow:0 0 9px orange}
+.guard,.guard-miss,.reflect,.oni-placeholder {position:absolute;left:16%;top:var(--y);transform:translate(-50%,-50%)}
+.guard {width:var(--size);aspect-ratio:1;border-radius:100%;border:3px solid #eafcff;
+ background:radial-gradient(circle at 25% 14%,#fff9,transparent 14%),radial-gradient(#3ea4ff0a 40%,#1074ff44 65%,#66eaffd9);
+ box-shadow:inset 0 0 15px #28cdff,0 0 9px white,0 0 30px #2389ff;animation:shield .15s ease-out}
+@keyframes shield {from {scale:.7;opacity:.2}}
+.guard-miss,.reflect {margin-top:calc(var(--size)*-.42);color:white;font-weight:900;
+ font-size:min(3.5vw,4cqh);text-shadow:0 2px 2px #00234a,0 0 8px #06f;white-space:nowrap}
+.guard-miss {text-shadow:0 1px 4px darkred}
+.reflect {animation:praise .72s both}
+@keyframes praise {to {translate:0 -4cqh;opacity:0}}
+.bean {position:absolute;top:var(--y);left:80%;width:5cqh;aspect-ratio:1;border-radius:70% 45%;
+ background:#fff9ba;box-shadow:inset -4px -4px 7px #ff8a00,0 0 8px #fff,0 0 19px #ff9500;
+ animation:bean .43s ease-out both}
+@keyframes bean {0% {left:81%;translate:0 -16cqh} 50%{translate:0 -32cqh} 100%{left:24%;translate:0 -9cqh;rotate:400deg;opacity:0}}
+.boss-hp span {display:grid;grid-template-columns:minmax(0,1fr)}
+.boss-hp i {grid-area:1/1;transition:width .065s .10s ease-out}
+.boss-hp .hp-trail {background:#fff1a2;transition:width .3s .22s ease-out}
+.boss-hp span[aria-valuenow="0"] i {transition-delay:0s}
+.boss-strike {position:absolute;inset:0;--heat:#ff6415;--light:#ffe57d;--source:50%;--origin:46%;
+ --diameter:min(28cqw,49cqh);--travel:100ms}
+.boss-strike[data-heavy=true] {--diameter:min(37cqw,65cqh);--light:#fff9ba}
+@container (aspect-ratio < 1.45) {
+ .boss-strike {--origin:59%}
+}
+.boss-strike[data-guard=true] {--heat:#008aff;--light:#80ffff;--source:18%;--origin:var(--y)}
+.counter-shot,.strike-contact {position:absolute;left:var(--strike-x,81%);top:var(--strike-y,44%);translate:-50% -50%;
+ aspect-ratio:1;width:var(--diameter);color:var(--light)}
+.counter-shot {width:calc(var(--diameter)*.15);border-radius:50%;background:white;
+ box-shadow:0 0 6px 3px currentColor,0 0 16px 8px var(--heat);
+ animation:boss-shot var(--travel) ease-in both}
+.counter-shot:before {content:"";position:absolute;right:50%;width:420%;height:100%;
+ background:linear-gradient(90deg,transparent,currentColor 75%,white);clip-path:polygon(0 50%,100% 4%,100% 96%)}
+@keyframes boss-shot {from{left:var(--source);top:var(--origin);scale:.25} 90%{opacity:1}to{opacity:0}}
+.strike-contact:before,.shockwave,.strike-contact svg {position:absolute;inset:0;border-radius:50%}
+.strike-contact:before {content:"";background:radial-gradient(white 4%,var(--light) 8%,var(--heat) 13%,transparent 34%);
+ animation:boss-flare .16s var(--travel) both}
+.shockwave {border:solid min(.65cqw,1cqh) white;box-shadow:0 0 8px currentColor,inset 0 0 9px var(--heat);
+ animation:boss-wave .27s var(--travel) ease-out both}
+.strike-contact svg {fill:currentColor;filter:drop-shadow(0 0 3px var(--heat));animation:boss-rays .24s var(--travel) ease-out both}
+@keyframes boss-flare {from{opacity:0;scale:.35} 15%{opacity:1} to{opacity:0;scale:1.35}}
+@keyframes boss-wave {from{opacity:0;scale:.15} 11%{opacity:1} to{opacity:0;scale:.93}}
+@keyframes boss-rays {from{opacity:0;scale:.2} 14%,42%{opacity:1} to{opacity:0;scale:1.18}}
+@media(prefers-reduced-motion:reduce) {
+ .boss-strike .counter-shot,.strike-contact svg,.strike-contact:before {display:none}
+ .boss-strike .shockwave {animation:quiet-hit .2s both;scale:.5}
+ .boss-hp span i {transition:none}
+ @keyframes quiet-hit {to{opacity:0}}
+}
+.finisher {position:absolute;inset:24% 0 auto;text-align:center;font-size:min(9vw,14cqh);color:#fff5ac;
+ font-weight:1000;text-shadow:0 4px #b42707,0 0 25px #ff6717;-webkit-text-stroke:1.5px #971e12;animation:shield .2s}
+.oni-placeholder {left:84%;font-size:min(22vw,33cqh)}
+@container (aspect-ratio < 1.45) {
+ .guard,.guard-miss,.reflect {left:18%}
+ .battle-fx {--size:34cqw;--y:36%}
+ .boss-game .matsuri:after {display:none}
+}
+@media(max-width:660px) {
+ .boss-hp {order:3;flex-basis:100%;max-width:none;margin:0}
+}
+.shrine-lights {position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse 17% 7% at 50% 85%,#170f21,transparent),
+ radial-gradient(ellipse 23% 33% at 12% 46%,#ffae4544,transparent)}
+.shrine-lights i {position:absolute;top:10%;height:1px;width:1px;box-shadow:0 0 7cqh 4cqh #ffb63566}
+.shrine-lights i:nth-child(1){left:10%}
+.shrine-lights i:nth-child(2){left:37%}
+.shrine-lights i:nth-child(3){left:63%}
+.shrine-lights i:nth-child(4){left:90%}
+.boss-game .torii circle {filter:drop-shadow(0 0 12px #ffbf58)}
+@container (aspect-ratio < 1.45) {
+ .battle-fx {--y:34%}
+ .boss-game .torii {right:34%;height:32%;max-width:34%;bottom:51%}
+ .power {bottom:2%;left:3%;width:36%}
+ .call {left:auto;right:2%;transform:none;font-size:min(3.7vw,3.6cqh);bottom:1%}
+ .guard-miss,.reflect {font-size:3vw}
+}
+.guard:before,.guard:after {content:'';position:absolute;top:20%;left:5%;width:6%;height:8%;
+ border-radius:60% 45%;background:#ffce27;border:2px solid #fff9ba;box-shadow:0 0 12px #ffa100;rotate:50deg}
+.guard:after {left:91%;top:56%;rotate:-45deg}
+
+/* Keep the instruction adjacent to the lane, including during count-in. */
+.boss-game {--turn-color:#72e5ff;--turn-bg:#074f77}
+.boss-game[data-turn=play] {--turn-color:#ffb252;--turn-bg:#a82d0c}
+.boss-game .lane-stage-container,.boss-game .rhythm-lane-wrap {padding:0}
+.boss-game .lane-track {border-color:var(--turn-color);border-bottom:0}
+.boss-game .judge-circle:not(.flash) {border-color:var(--turn-color)}
+.turn-zone {position:absolute;inset-block:0;background:#0076ab40;border-left:2px solid #74ddff}
+.zone-play {background:#f569242b;border-color:#ffa950}
+.zone-transform {background:linear-gradient(90deg,#3a0a2e99,#b0182fa0 55%,#ffb23a66);border-color:#ff4a3a}
+.turn-zone span {position:absolute;left:21px;top:2px;font-size:16px}
+.boss-game .teacher-note .tap-badge {border-color:#5acaff;background:#d6f6ff}
+.turn-guide {
+  display:flex;flex:none;align-items:center;justify-content:center;gap:4vw;
+  height:clamp(42px,6.7dvh,62px);color:white;background:var(--turn-bg);
+  border-block:2px solid var(--turn-color);font-size:clamp(16px,2.55vw,30px);
+  font-weight:900;white-space:nowrap;
+}
+.turn-guide strong {font-weight:900}
+.turn-guide span {display:flex;align-items:center;gap:.5em;color:#fff;font-size:.76em}
+.turn-guide b {display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;font-size:1.23em;background:#10152e}
+.turn-guide .next-soon b {background:#fff1a8;color:#7d2809}
+@media(prefers-reduced-motion:no-preference) {
+  .next-soon b {animation:turn-count .22s ease-out}
+  @keyframes turn-count {from{transform:scale(1.22)}}
+}
+@media(max-height:600px) {
+  .boss-game .turn-guide {height:34px;font-size:16px}
+  .boss-game .taiko-3d-stage {min-height:0}
+}
+
+/* ========== ボス戦：ふりかえり確認テスト ＆ とどめの必殺技 ========== */
+.turn-guide.turn-guide-ready {
+  background: linear-gradient(90deg, #b45309, #ea580c, #b45309);
+  border-color: #fde047;
+  color: #fffbeb;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.turn-guide.turn-guide-firing {
+  background: linear-gradient(90deg, #991b1b, #d97706, #991b1b);
+  border-color: #fef08a;
+  color: #fef08a;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.boss-quiz-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 2vw, 18px);
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+  animation: quizFadeIn 0.2s ease-out both;
+}
+@keyframes quizFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.boss-quiz-card {
+  width: min(720px, 100%);
+  max-height: 94dvh;
+  overflow-y: auto;
+  border-radius: 22px;
+  border: 4px solid #f59e0b;
+  background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.45), 0 0 0 3px #7c2d12;
+  animation: quizPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes quizPopIn {
+  from { opacity: 0; transform: scale(0.9) translateY(14px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.boss-quiz-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: linear-gradient(90deg, #9a3412, #c2410c 50%, #9a3412);
+  color: #fffbeb;
+  border-bottom: 3px solid #fbbf24;
+}
+.boss-quiz-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 2.8vw, 1.25rem);
+  text-shadow: 0 2px 0 #451a03;
+}
+.boss-quiz-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 900;
+  font-size: clamp(0.8rem, 2.2vw, 0.98rem);
+  white-space: nowrap;
+}
+.boss-quiz-orbs {
+  display: flex;
+  gap: 6px;
+}
+.boss-quiz-orbs i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  border: 2px solid #fde68a;
+  transition: transform 0.2s, background 0.2s;
+}
+.boss-quiz-orbs i.orb-active {
+  background: #fde047;
+  transform: scale(1.22);
+  box-shadow: 0 0 8px #fde047;
+}
+.boss-quiz-orbs i.orb-done {
+  background: #4ade80;
+  border-color: #ffffff;
+}
+.quiz-last-pill {
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #7c2d12;
+  font-size: 0.78em;
+}
+
+.boss-quiz-body {
+  padding: clamp(12px, 2.6vw, 20px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2vw, 14px);
+}
+
+.boss-quiz-prompt-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 22px);
+  padding: clamp(10px, 2vw, 16px);
+  border-radius: 16px;
+  background: #ffffff;
+  border: 3px solid #cbd5e1;
+  box-shadow: inset 0 -3px 0 #e2e8f0;
+}
+.boss-quiz-svg-wrap {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: clamp(76px, 16vw, 108px);
+  min-height: clamp(76px, 16vw, 100px);
+  padding: 8px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 2px solid #94a3b8;
+}
+.boss-quiz-question-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #0f172a;
+}
+.boss-quiz-boss-tag {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-weight: 800;
+  font-size: clamp(0.75rem, 2vw, 0.86rem);
+}
+.boss-quiz-question-text strong {
+  font-size: clamp(1rem, 3vw, 1.32rem);
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.boss-quiz-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fffbeb;
+  border: 2.5px dashed #f59e0b;
+  color: #78350f;
+  font-weight: 800;
+  font-size: clamp(0.86rem, 2.3vw, 0.98rem);
+  line-height: 1.45;
+  animation: quizHintSlide 0.22s ease-out both;
+}
+.boss-quiz-hint .game-icon,
+.boss-quiz-hint img {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+@keyframes quizHintSlide {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.boss-quiz-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 1.8vw, 12px);
+}
+.boss-quiz-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: clamp(78px, 13dvh, 108px);
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 3px solid #64748b;
+  box-shadow: 0 5px 0 #475569;
+  color: #0f172a;
+  text-align: center;
+  transition: transform 0.12s, box-shadow 0.12s, background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+.boss-quiz-choice:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #d97706;
+  background: #fffbeb;
+  box-shadow: 0 7px 0 #b45309;
+}
+.boss-quiz-choice:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #475569;
+}
+.boss-quiz-choice:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+.boss-quiz-choice.is-wrong {
+  opacity: 0.56;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  box-shadow: 0 2px 0 #94a3b8;
+  cursor: default;
+}
+.boss-quiz-choice.is-correct {
+  background: linear-gradient(180deg, #fef9c3 0%, #dcfce7 100%);
+  border-color: #16a34a;
+  box-shadow: 0 5px 0 #15803d, 0 0 18px rgba(74, 222, 128, 0.7);
+  animation: quizCorrectBounce 0.3s ease-out both;
+}
+@keyframes quizCorrectBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.quiz-choice-num {
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #334155;
+  font-weight: 900;
+  font-size: 0.78rem;
+}
+.quiz-choice-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.quiz-choice-name {
+  font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+  font-weight: 900;
+  line-height: 1.25;
+}
+.quiz-choice-meaning {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  color: #334155;
+  font-weight: 800;
+  font-size: clamp(0.82rem, 2.2vw, 0.96rem);
+}
+.quiz-choice-badge {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+.quiz-choice-badge.wrong {
+  background: #64748b;
+}
+.quiz-choice-badge.correct {
+  background: #16a34a;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.45);
+}
+
+/* The charge panel occupies the finished rhythm lane, keeping the drum free. */
+.charge-banner {
+  position:absolute; inset:0; z-index:20; display:grid; align-content:center;
+  background:radial-gradient(ellipse at 24% 120%,#ab3919,transparent 63%),linear-gradient(110deg,#411630,#190e31);
+  color:white; padding:10px max(5vw,calc((100% - 810px)/2)); gap:8px;
+  border-top:2px solid #ffc459; font-weight:900;
+}
+.charge-stats,.charge-row,.charge-label {display:flex;align-items:center;justify-content:space-between;gap:3vw}
+.charge-stats {color:#ffe4a5;font-size:clamp(16px,2.5vw,23px)}
+.charge-stats b {border-radius:24px; background:#170b24; border:1px solid #e68841;padding:2px 14px;color:#fff}
+.charge-clock {position:absolute;top:0;left:0;width:100%;height:5px;background:#ffce60;transform-origin:left;box-shadow:0 0 9px #ff971c}
+.charge-hit {
+  flex:none; font:inherit;font-size:clamp(18px,3.6vw,34px);color:white;
+  background:linear-gradient(#ff8b2b,#d1290c 75%);border-radius:22px;
+  padding:7px 1.7vw;border:3px solid #fff4a6;text-shadow:0 2px #982512;
+  box-shadow:0 4px #901b12,0 0 18px #ff9b223d;touch-action:manipulation;
+}
+.charge-hit:active {transform:translateY(3px)}
+.charge-meter {flex:1}
+.charge-label {font-size:clamp(13px,2.2vw,22px);line-height:1.3;color:#ffe18b;gap:3px}
+.charge-label strong {color:white;font-size:1.3em;font-variant-numeric:tabular-nums}
+.charge-label small {font-size:.65em}
+.charge-meter [role=meter] {height:clamp(20px,3.6vh,32px); margin-top:5px;overflow:hidden;
+  background:#201227; border:2px solid #ffd06b; border-radius:10px; position:relative}
+.charge-meter i {display:block;height:100%;transform-origin:left;transition:transform .09s linear;
+  background:linear-gradient(#fffad4,#ffcb28 35%,#ff690f)}
+.charge-meter [role=meter]::after {content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 9 - 2px),#48143b99 calc(100% / 9 - 2px) calc(100% / 9))}
+.full .charge-meter [role=meter] {box-shadow:0 0 15px #ffac29}
+.full .charge-meter i {background:linear-gradient(#fff,#ffe731,#ff9e11)}
+.charge-banner.fired {background:radial-gradient(ellipse at center,#843817,#34102c)}
+.fired .charge-clock {display:none}
+.fired .charge-hit {opacity:1}
+.turn-guide-ready {background:#8d2111;border-color:#ffb13e;font-size:clamp(13px,3.9vw,24px)}
+.turn-guide-firing {background:#953510;border-color:#ffda54}
+.battle-fx .finisher {animation:finish-result .34s 1.27s both}
+@keyframes finish-result {
+  from {opacity:0;transform:scale(.66)}
+  75% {transform:scale(1.08)}
+  to {opacity:1;transform:scale(1)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .charge-label strong {animation:hit-count .18s ease-out}
+  @keyframes hit-count {from {transform:scale(1.16);color:#ffcb34}}
+}
+@media(prefers-reduced-motion:reduce){
+  .battle-fx .finisher {animation:none}
+  .charge-meter i {transition:none}
+}
+
+/* 必殺技炸裂エフェクト（6ボス固有カラー） */
+.finisher-attack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.finisher-core {
+  position: absolute;
+  left: 24%;
+  top: 66%;
+  width: min(22cqw, 28cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 18%, #fef08a 48%, #f97316 80%, transparent 100%);
+  box-shadow: 0 0 32px #fde047, 0 0 64px #f97316;
+  animation: finisherBeam 0.62s cubic-bezier(0.2, 0.8, 0.25, 1) forwards;
+}
+.finisher-ring {
+  position: absolute;
+  left: 80%;
+  top: 42%;
+  width: min(36cqw, 54cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 8px solid #fef08a;
+  box-shadow: 0 0 28px #facc15, inset 0 0 24px #fb923c;
+  transform: translate(-50%, -50%) scale(0.1);
+  opacity: 0;
+  animation: finisherShock 0.72s 0.34s ease-out forwards;
+}
+.finisher-spark {
+  position: absolute;
+  left: 80%;
+  top: 42%;
+  width: min(14cqw, 20cqh);
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffffff, #fde047, transparent);
+  opacity: 0;
+  animation: finisherFlare 0.55s 0.36s ease-out forwards;
+}
+.finisher-spark.s1 { --ang: -35deg; }
+.finisher-spark.s2 { --ang: 15deg; }
+.finisher-spark.s3 { --ang: 145deg; }
+
+@keyframes finisherBeam {
+  0% { transform: translate(-50%, -50%) scale(0.45); opacity: 1; left: 24%; top: 68%; }
+  70% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; left: 80%; top: 42%; }
+  100% { transform: translate(-50%, -50%) scale(1.85); opacity: 0; left: 80%; top: 42%; }
+}
+@keyframes finisherShock {
+  0% { transform: translate(-50%, -50%) scale(0.12); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
+}
+@keyframes finisherFlare {
+  0% { transform: translate(-50%, -50%) rotate(var(--ang)) translateX(0) scaleX(0.4); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--ang)) translateX(18cqh) scaleX(1.3); opacity: 0; }
+}
+
+.finisher-tatamaru .finisher-core {
+  background: radial-gradient(circle, #ffffff 20%, #86efac 50%, #10b981 80%, transparent 100%);
+  box-shadow: 0 0 32px #6ee7b7, 0 0 64px #059669;
+}
+.finisher-tatamaru .finisher-ring { border-color: #a7f3d0; }
+.finisher-takoking .finisher-core {
+  background: radial-gradient(circle, #ffffff 20%, #7dd3fc 50%, #0284c7 80%, transparent 100%);
+  box-shadow: 0 0 32px #38bdf8, 0 0 64px #0369a1;
+}
+.finisher-takoking .finisher-ring { border-color: #bae6fd; }
+.finisher-goro .finisher-core {
+  background: radial-gradient(circle, #ffffff 25%, #fef08a 55%, #a855f7 85%, transparent 100%);
+  box-shadow: 0 0 36px #fde047, 0 0 70px #9333ea;
+}
+.finisher-goro .finisher-ring { border-color: #fef08a; }
+.finisher-ryuga .finisher-core {
+  background: conic-gradient(#fde047, #fb7185, #38bdf8, #4ade80, #fde047);
+  box-shadow: 0 0 42px #ffffff, 0 0 80px #f59e0b;
+}
+.finisher-ryuga .finisher-ring { border-color: #ffffff; }
+
+.finisher small {
+  display: block;
+  font-size: 0.44em;
+  color: #ffffff;
+  text-shadow: 0 3px #9a3412, 0 0 18px #f59e0b;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 767px) {
+  .boss-quiz-choices {
+    grid-template-columns: 1fr;
+  }
+  .boss-quiz-choice {
+    flex-direction: row;
+    justify-content: flex-start;
+    min-height: 62px;
+    padding: 10px 14px 10px 40px;
+    text-align: left;
+  }
+  .quiz-choice-num {
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+  }
+  .quiz-choice-content {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-quiz-overlay,
+  .boss-quiz-card,
+  .boss-quiz-hint,
+  .boss-quiz-choice.is-correct,
+  .finisher-core,
+  .finisher-ring,
+  .finisher-spark {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ========== ボス戦：プレイヤーのハート ========== */
+.player-hearts {display:flex;align-items:center;gap:.16em;font-size:clamp(14px,1.75vw,24px);flex-shrink:0}
+.player-hearts svg {width:1.2em;height:1.2em;fill:#ff3d5e;stroke:#fff3f0;stroke-width:1.6;
+  filter:drop-shadow(0 0 4px #ff2f5e)}
+.player-hearts svg[data-lost] {fill:#3a2333;stroke:#7d5a6a;filter:none}
+.player-hurt {position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 50%,transparent 50%,#ff1a2cbb 100%);animation:hurt-flash .45s ease-out both}
+@keyframes hurt-flash {from{opacity:1} to{opacity:0}}
+.player-down {position:absolute;inset:0;display:grid;place-items:center;background:#0b0412b8;
+  animation:down-fade .5s ease-out both}
+.player-down strong {color:#ffd1d8;font-weight:900;font-size:min(9vw,13cqh);
+  text-shadow:0 3px 0 #5a0b1c,0 0 14px #ff2a4a}
+@keyframes down-fade {from{opacity:0}}
+@media(prefers-reduced-motion:no-preference) {
+  .player-hearts svg[data-lost] {animation:heart-break .5s ease-out}
+  @keyframes heart-break {0%{fill:#fff;scale:1.55;filter:drop-shadow(0 0 10px #fff)} 40%{fill:#ff3d5e;rotate:-16deg} 100%{scale:1;rotate:0deg}}
+  .player-hearts[data-pinch] svg:not([data-lost]) {animation:heart-pinch .55s ease-in-out infinite alternate}
+  @keyframes heart-pinch {to{scale:1.24;filter:drop-shadow(0 0 9px #ff0033)}}
+  .game-screen[data-hurt] {animation:hurt-shake .3s ease-out}
+  @keyframes hurt-shake {20%{translate:-7px 3px} 40%{translate:6px -3px} 60%{translate:-4px 2px} 80%{translate:2px -1px}}
+  .player-down strong {animation:down-drop .7s .15s ease-out both}
+  @keyframes down-drop {from{opacity:0;translate:0 -30%}}
+}
+
+/* ========== ボス戦：第二形態（変身タイム8拍） ========== */
+.boss-transform {position:absolute;inset:0;display:grid;place-items:center;
+  background:radial-gradient(ellipse at var(--strike-x,81%) var(--strike-y,44%),#5a0d1f55,#07020dd9 62%);
+  animation:transform-dark calc(var(--spb)*8) linear both}
+@keyframes transform-dark {0%{opacity:0} 12%,78%{opacity:1} 100%{opacity:0}}
+.transform-flash {position:absolute;left:var(--strike-x,81%);top:var(--strike-y,44%);translate:-50% -50%;
+  width:min(70cqw,120cqh);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(#fff 8%,#ffe27a 20%,#ff4a1c 38%,transparent 66%);
+  animation:transform-flash calc(var(--spb)*1.4) calc(var(--spb)*2) ease-out both}
+@keyframes transform-flash {from{opacity:0;scale:.2} 12%{opacity:1} to{opacity:0;scale:1.25}}
+.boss-transform strong {position:relative;text-align:center;line-height:1.15;font-weight:900;
+  color:#fff1c2;font-size:min(8.5vw,12cqh);
+  text-shadow:0 4px 0 #6b0a1c,0 0 18px #ff3b2a,0 0 40px #ff8a1c;
+  animation:transform-text calc(var(--spb)*5.4) calc(var(--spb)*2.2) ease-out both}
+@keyframes transform-text {from{opacity:0;scale:1.6} 9%{opacity:1;scale:1} 82%{opacity:1} to{opacity:0}}
+.boss-aura {position:absolute;left:var(--strike-x,81%);top:var(--strike-y,44%);translate:-50% -50%;
+  width:min(46cqw,80cqh);aspect-ratio:1;border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(#ff5a2a00 28%,#ff3a1f99 46%,#ffb03a70 58%,transparent 70%)}
+.boss-aura[data-model=ryuga] {background:radial-gradient(#ffd34a00 28%,#ffd34a99 46%,#fff0a070 58%,transparent 70%)}
+@media(prefers-reduced-motion:no-preference) {
+  .boss-aura {animation:boss-aura 1.1s ease-in-out infinite alternate}
+  @keyframes boss-aura {from{scale:.92;opacity:.75} to{scale:1.08;opacity:1}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .transform-flash {animation-duration:.01s;opacity:0}
+  .boss-transform strong {animation-name:transform-text-quiet}
+  @keyframes transform-text-quiet {from{opacity:0} 9%,82%{opacity:1} to{opacity:0}}
+}

@@ -1,0 +1,96 @@
+/* ボス登場シーン。時刻の変数（--hit, --stamp, --end）は BossIntro.tsx が渡す。 */
+.game-screen[data-intro] > :not(.taiko-3d-stage),
+[data-intro] .taiko-3d-stage > :not(.taiko-3d-canvas-host,.boss-intro),
+[data-intro] .taiko-3d-stage:has([data-mode="portrait"]) .taiko-3d-canvas-host { display:none }
+[data-intro] .taiko-3d-stage {
+  --ink:#9c1f24; --flare:#ff903d; --x:71%; --y:46%;
+  background:radial-gradient(circle at var(--x) var(--y),var(--ink),#150f22 79%);
+  cursor:default;
+}
+[data-intro] .taiko-3d-stage:has([data-mode="portrait"]) {
+  background:
+    repeating-conic-gradient(at var(--x) var(--y),#fff2 0deg 1deg,transparent 1.3deg 12deg,#fff1 12deg 16deg,transparent 16.3deg 23deg),
+    radial-gradient(circle at var(--x) var(--y),var(--flare),var(--ink) 32%,#150f22 79%);
+}
+[data-guardian=nobiru][data-intro] .taiko-3d-stage {--ink:#732270;--flare:#ffae67}
+[data-guardian=tatamaru][data-intro] .taiko-3d-stage {--ink:#075459;--flare:#6cfdad}
+[data-guardian=takoking][data-intro] .taiko-3d-stage {--ink:#24318b;--flare:#4be5ff}
+[data-guardian=goro][data-intro] .taiko-3d-stage {--ink:#673492;--flare:#fff05b}
+[data-guardian=ryuga][data-intro] .taiko-3d-stage {--ink:#063483;--flare:#53fcfa}
+
+.boss-intro {position:absolute;inset:0;z-index:10;overflow:hidden;border-radius:inherit}
+/* 映画のような上下の黒帯 */
+.boss-intro::before,.boss-intro::after {
+  content:"";position:absolute;left:0;right:0;height:6.5cqh;background:#0c0815;z-index:1;
+}
+.boss-intro::before {top:0}
+.boss-intro::after {bottom:0}
+.boss-intro button {
+  position:absolute;right:3%;top:calc(6.5cqh + 12px);padding:0 18px;min-height:44px;z-index:4;
+  color:white;font-size:16px;font-weight:800;background:#140f22d9;
+  border:1px solid #fff9;border-radius:30px;cursor:pointer;
+}
+.boss-intro button span {font-size:.74em;color:#ffe593}
+.boss-intro .guardian-art {
+  width:min(37cqw,60cqh);position:absolute;left:var(--x);top:var(--y);
+  transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;
+}
+/* 回線が遅いときだけ見える。ふつうは出る前に始まる */
+.intro-wait {
+  position:absolute;inset:0;display:grid;place-content:center;margin:0;z-index:2;
+  color:#fff;font-size:20px;font-weight:800;animation:intro-wait .2s .7s both;
+}
+@keyframes intro-wait {from{opacity:0}}
+/* 技が決まる一瞬だけの集中線 */
+.intro-lines {
+  position:absolute;inset:0;opacity:0;
+  background:repeating-conic-gradient(at var(--x) var(--y),#fff 0deg .7deg,transparent 1deg 7deg,#fffb 7deg 8.6deg,transparent 9deg 13deg);
+  mask-image:radial-gradient(circle at var(--x) var(--y),transparent 30%,black 78%);
+}
+.intro-title {
+  position:absolute;top:52%;left:0;width:53%;transform:translateY(-50%) rotate(-6deg);z-index:2;
+  text-align:center;isolation:isolate;color:#fff;font-weight:1000;
+  font-size:min(9.4cqw,17cqh);line-height:1.2;
+}
+.intro-title::before {
+  content:"";position:absolute;inset:0 -5% -7% -10%;z-index:-1;
+  background:linear-gradient(110deg,#0c0716f2 40%,#180e23dd);
+  clip-path:polygon(0 10%,90% 0,80% 7%,100% 4%,92% 20%,96% 16%,90% 65%,96% 60%,85% 84%,96% 83%,0 100%);
+}
+.intro-title span {
+  display:block;color:#ffe5a2;letter-spacing:.08em;font-size:.31em;padding-top:.6em;white-space:nowrap;
+}
+.intro-title strong {
+  display:block;letter-spacing:-.04em;font-weight:1000;white-space:nowrap;
+  -webkit-text-stroke:.025em white;text-shadow:.045em .065em var(--ink),0 0 .35em var(--flare);
+}
+.intro-title strong b {display:inline-block;font-weight:inherit}
+.intro-title i {
+  display:block;background:linear-gradient(90deg,var(--flare),#fffcd6,var(--flare));
+  width:93%;height:.13em;clip-path:polygon(0 35%,100% 0,77% 60%,86% 68%,0 100%);
+}
+.intro-curtain {position:absolute;inset:0;background:#0c0815;z-index:3;opacity:0;pointer-events:none}
+
+@container (aspect-ratio < 1.05) {
+  .boss-intro {--x:50%;--y:34%}
+  .boss-intro .guardian-art {width:min(72cqw,43cqh)}
+  .intro-title {width:100%;top:76%;font-size:min(17cqw,10cqh)}
+  .intro-title::before {right:-12%}
+}
+@media (max-aspect-ratio:21/20) {
+  [data-intro] .taiko-3d-stage {--x:50%;--y:34%}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .intro-title::before {animation:ink-cut .2s calc(var(--hit) - .06s) both cubic-bezier(.16,.85,.35,1)}
+  .intro-title span {animation:ink-fade .22s calc(var(--hit) + var(--count)*var(--stamp) + .08s) both}
+  .intro-title strong b {animation:ink-stamp .17s calc(var(--hit) + var(--i)*var(--stamp) - .07s) both cubic-bezier(.5,0,.8,.6)}
+  .intro-title i {transform-origin:left;animation:ink-slice .24s calc(var(--hit) + var(--count)*var(--stamp)) both cubic-bezier(.2,.8,.3,1)}
+  .intro-lines {animation:ink-lines .55s var(--hit)}
+  .intro-curtain {animation:ink-close .2s calc(var(--end) - .2s) both}
+}
+@keyframes ink-cut {from{translate:-110% 0}}
+@keyframes ink-fade {from{opacity:0;translate:-.6em 0}}
+@keyframes ink-stamp {from{opacity:0;scale:3.4;rotate:-9deg}30%{opacity:1}to{scale:1}}
+@keyframes ink-slice {from{scale:0 1}}
+@keyframes ink-lines {from{opacity:.62;scale:1.12}to{opacity:0;scale:1}}
+@keyframes ink-close {to{opacity:1}}

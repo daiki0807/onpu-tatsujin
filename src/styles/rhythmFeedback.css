@@ -1,0 +1,283 @@
+/* Turn cues stay in the HUD. Combo ribbons float over the stage, never the score. */
+.game-screen:not(.boss-game)[data-turn=listen] {
+  --cue-bright:#8ae5ff; --cue-dim:#104966; --cue-ink:#d9f6ff;
+}
+.game-screen:not(.boss-game)[data-turn=play] {
+  --cue-bright:#ffb868; --cue-dim:#97341c; --cue-ink:#fff1d1;
+}
+.game-screen:not(.boss-game)[data-turn] .game-hud-row {
+  background:linear-gradient(90deg,transparent,var(--cue-dim) 50%,transparent);
+  box-shadow:inset 0 -2px var(--cue-bright);
+}
+.game-screen:not(.boss-game)[data-turn] .turn-banner {
+  color:var(--cue-ink); background:var(--cue-dim); border-color:var(--cue-bright);
+}
+.game-screen:not(.boss-game)[data-turn] .taiko-3d-hint-pill {
+  border-color:var(--cue-bright); color:var(--cue-ink); background:var(--cue-dim);
+}
+.game-screen:not(.boss-game) .taiko-3d-stage:has(canvas) .guests {display:none}
+.taiko-3d-stage .combo-cutin {
+  white-space:nowrap; top:5%; font-size:1rem;
+  box-shadow:0 4px #761622,0 6px 14px #14062575;
+}
+.taiko-3d-stage .combo-cutin[data-tier="2"] {
+  background:linear-gradient(#ae40bc,#622288);
+}
+.taiko-3d-stage .combo-cutin[data-tier="3"] {
+  color:#582513; background:linear-gradient(#fffcd7,#ffbe40); border-color:#fffad6;
+}
+.taiko-3d-stage .combo-cutin[data-tier="3"] strong {color:#ad1923;text-shadow:0 1px white}
+@media (max-height:620px), (max-width:560px) {
+  .taiko-3d-stage .combo-cutin {top:3%; padding:2px 10px;gap:5px}
+  .taiko-3d-stage .combo-cutin strong {font-size:1.16rem}
+  .taiko-3d-stage .combo-cutin .game-icon {width:23px;height:23px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .game-screen .combo-cutin,.game-screen .turn-banner {animation:none}
+  .game-screen .lane-burst-layer {display:none}
+  .game-screen .lane-note-anchor.hold-cleared-pop {opacity:0;transition:opacity .14s ease-out}
+  .game-screen .judge-circle[data-hit="perfect"],
+  .game-screen .judge-circle[data-hit="release"] {border-color:#fff6b8;background:rgba(250,204,21,0.45)}
+  .game-screen .judge-circle[data-hit="good"] {border-color:#86efac;background:rgba(74,222,128,0.38)}
+  .game-screen .judge-circle[data-hit="rest"] {border-color:#7dd3fc;background:rgba(56,189,248,0.32)}
+  .game-screen .judge-circle[data-hit="miss"] {border-color:#fca5a5;background:rgba(239,68,68,0.34)}
+}
+.game-screen:not(.boss-game)[data-turn] .lane-track {
+  border-color:var(--cue-bright);
+  transition:border-color .16s ease;
+}
+
+/* Only the numbers and the judgement react. The note positions stay fixed. */
+.game-screen .popup-perfect {
+  background:linear-gradient(#fffecd,#ffd645 66%,#ffae30);
+  border-color:#fff3ae;color:#632608;
+  box-shadow:0 2px 0 #ae4b12,0 0 12px #ffb72470;
+}
+@media(prefers-reduced-motion:no-preference){
+  .game-screen .combo-gain {
+    display:inline-block;transform-origin:50% 64%;
+    animation:combo-hit .25s ease-out;
+  }
+  .game-screen .popup-perfect,.game-screen .popup-good {
+    animation:grade-stamp .29s ease-out both;
+  }
+  .game-screen .judge-circle.flash {
+    box-shadow:0 0 14px #ffbd31a6,inset 0 0 12px #ffcf52bb;
+  }
+  .game-screen .judge-circle[data-hit="perfect"] {
+    transform:translate(-50%,-50%) scale(1.22);
+    border-color:#fff6b8;
+    background:radial-gradient(circle,#fff9c4cc 0%,#facc15aa 55%,#f9731655 100%);
+    box-shadow:0 0 24px #fde047dd,0 0 10px #fff7edcc,inset 0 0 16px #fff8c4;
+  }
+  .game-screen .judge-circle[data-hit="release"] {
+    transform:translate(-50%,-50%) scale(1.25);
+    border-color:#ffffff;
+    background:radial-gradient(circle,#ffffffcc 0%,#fde047bb 55%,#f9731666 100%);
+    box-shadow:0 0 28px #fde047ee,inset 0 0 18px #ffffffcc;
+  }
+  .game-screen .judge-circle[data-hit="good"] {
+    transform:translate(-50%,-50%) scale(1.14);
+    border-color:#86efac;
+    background:radial-gradient(circle,#dcfce7aa 0%,#4ade8088 60%,#16a34a33 100%);
+    box-shadow:0 0 18px #4ade80bb,inset 0 0 12px #bbf7d0aa;
+  }
+  .game-screen .judge-circle[data-hit="rest"] {
+    transform:translate(-50%,-50%) scale(1.1);
+    border-color:#7dd3fc;
+    background:radial-gradient(circle,#e0f2fe88 0%,#38bdf866 65%,transparent 100%);
+    box-shadow:0 0 16px #38bdf8aa,inset 0 0 10px #bae6fd99;
+  }
+  .game-screen .judge-circle[data-hit="miss"] {
+    transform:translate(-50%,-50%) scale(0.92);
+    border-color:#fca5a5;
+    background:rgba(239,68,68,0.34);
+    box-shadow:0 0 14px rgba(239,68,68,0.65);
+  }
+  .game-screen .judge-circle[data-hit="empty"] {
+    transform:translate(-50%,-50%) scale(1.08);
+    border-color:#fed7aa;
+    background:rgba(255,237,213,0.22);
+    box-shadow:0 0 10px rgba(253,186,116,0.45);
+  }
+
+  /* 1-A. 成功音符の弾け演出（transform＋opacityのみのGPUコンポジタ処理で60fpsを維持） */
+  .game-screen .lane-note-anchor.player-cleared {
+    opacity:1;
+    transition:none;
+  }
+  .game-screen .lane-note-anchor.player-cleared.cleared-perfect > .note-circle-badge,
+  .game-screen .lane-note-anchor.hold-cleared-pop.cleared-perfect > .hold-badge {
+    border-color:#fff6b8;
+    background:#fef08a;
+    box-shadow:0 0 18px #fde047,0 0 8px #ffffff;
+    animation:note-pop-perfect .24s cubic-bezier(.16,1,.3,1) forwards;
+    will-change:transform,opacity;
+  }
+  .game-screen .lane-note-anchor.player-cleared.cleared-perfect > svg {
+    animation:note-pop-perfect .24s cubic-bezier(.16,1,.3,1) forwards;
+    will-change:transform,opacity;
+  }
+  .game-screen .lane-note-anchor.player-cleared.cleared-good > .note-circle-badge,
+  .game-screen .lane-note-anchor.hold-cleared-pop.cleared-good > .hold-badge {
+    border-color:#86efac;
+    background:#dcfce7;
+    box-shadow:0 0 14px #4ade80;
+    animation:note-pop-good .2s cubic-bezier(.16,1,.3,1) forwards;
+    will-change:transform,opacity;
+  }
+  .game-screen .lane-note-anchor.player-cleared.cleared-good > svg {
+    animation:note-pop-good .2s cubic-bezier(.16,1,.3,1) forwards;
+    will-change:transform,opacity;
+  }
+  .game-screen .lane-note-anchor.player-cleared > .note-guide-label,
+  .game-screen .lane-note-anchor.hold-cleared-pop > .note-guide-label {
+    opacity:0;
+    transition:opacity .1s ease-out;
+  }
+  .game-screen .lane-note-anchor.hold-cleared-pop > .hold-tail-bar {
+    border-color:#fff6b8;
+    animation:hold-bar-pop .24s ease-out forwards;
+    will-change:transform,opacity;
+  }
+
+  /* 1-B. 判定枠の衝撃波リング＆弾けパーティクル */
+  .game-screen .lane-burst-layer {
+    position:absolute;
+    top:50%;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    z-index:11;
+  }
+  .game-screen .lane-hit-burst {
+    position:absolute;
+    inset:0;
+    --burst-main:#fde047;
+    --burst-sub:#fff8c4;
+    --ring-scale:2.15;
+  }
+  .game-screen .lane-hit-burst[data-kind="release"] {
+    --burst-main:#ffe259;
+    --burst-sub:#ffffff;
+    --ring-scale:2.35;
+  }
+  .game-screen .lane-hit-burst[data-kind="good"] {
+    --burst-main:#4ade80;
+    --burst-sub:#dcfce7;
+    --ring-scale:1.78;
+  }
+  .game-screen .lane-hit-burst[data-kind="rest"] {
+    --burst-main:#38bdf8;
+    --burst-sub:#e0f2fe;
+    --ring-scale:1.58;
+  }
+  .game-screen .lane-hit-burst[data-kind="miss"] {
+    --burst-main:#f87171;
+    --burst-sub:#fee2e2;
+    --ring-scale:1.42;
+  }
+  .game-screen .lane-hit-burst[data-kind="empty"] {
+    --burst-main:#fed7aa;
+    --burst-sub:#fff7ed;
+    --ring-scale:1.38;
+  }
+  .game-screen .burst-core {
+    position:absolute;
+    inset:-8%;
+    border-radius:50%;
+    background:radial-gradient(circle,var(--burst-sub) 0%,var(--burst-main) 45%,transparent 72%);
+    animation:burst-core-flash .2s ease-out forwards;
+  }
+  .game-screen .burst-ring {
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    border:4px solid var(--burst-main);
+    box-shadow:0 0 14px var(--burst-main),inset 0 0 8px var(--burst-sub);
+    animation:burst-ring-expand .36s cubic-bezier(.12,.82,.24,1) forwards;
+    will-change:transform,opacity;
+  }
+  .game-screen .burst-ring-inner {
+    border-width:2.5px;
+    border-color:var(--burst-sub);
+    animation-duration:.32s;
+    animation-delay:.045s;
+    opacity:0;
+  }
+  .game-screen .burst-spark {
+    position:absolute;
+    left:50%;
+    top:50%;
+    margin:-5px 0 0 -5px;
+    width:10px;
+    height:10px;
+    background:var(--burst-sub);
+    animation:burst-spark-fly .34s cubic-bezier(.12,.84,.28,1) forwards;
+    will-change:transform,opacity;
+  }
+  .game-screen .burst-spark.spark-star {
+    clip-path:polygon(50% 0%,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0% 50%,37% 37%);
+    width:14px;
+    height:14px;
+    margin:-7px 0 0 -7px;
+  }
+  .game-screen .burst-spark.spark-dot {
+    border-radius:50%;
+    width:7px;
+    height:7px;
+    margin:-3.5px 0 0 -3.5px;
+    background:var(--burst-main);
+    box-shadow:0 0 6px var(--burst-main);
+  }
+
+  @keyframes note-pop-perfect {
+    0% {transform:scale(1) translateY(0);opacity:1}
+    35% {transform:scale(1.44) translateY(-9px);opacity:1}
+    100% {transform:scale(1.68) translateY(-18px);opacity:0}
+  }
+  @keyframes note-pop-good {
+    0% {transform:scale(1) translateY(0);opacity:1}
+    38% {transform:scale(1.26) translateY(-5px);opacity:.95}
+    100% {transform:scale(1.42) translateY(-10px);opacity:0}
+  }
+  @keyframes hold-bar-pop {
+    0% {transform:translateY(-50%) scaleY(1);opacity:1}
+    40% {transform:translateY(-50%) scaleY(1.22);opacity:.95}
+    100% {transform:translateY(-50%) scaleY(1.35);opacity:0}
+  }
+  @keyframes burst-core-flash {
+    0% {transform:scale(.55);opacity:.95}
+    45% {transform:scale(1.18);opacity:.7}
+    100% {transform:scale(1.42);opacity:0}
+  }
+  @keyframes burst-ring-expand {
+    0% {transform:scale(.68);opacity:.95}
+    60% {opacity:.58}
+    100% {transform:scale(var(--ring-scale));opacity:0}
+  }
+  @keyframes burst-spark-fly {
+    0% {
+      transform:rotate(var(--spark-angle)) translateX(14px) scale(1.1);
+      opacity:1;
+    }
+    70% {
+      opacity:.9;
+    }
+    100% {
+      transform:rotate(var(--spark-angle)) translateX(var(--spark-dist)) scale(.2);
+      opacity:0;
+    }
+  }
+  @keyframes combo-hit {
+    0% {transform:scale(.9)}
+    32% {transform:scale(1.42) rotate(-6deg);color:#fff8b8;text-shadow:0 0 8px #ffb31b}
+    72% {transform:scale(.95)}
+    100% {transform:scale(1)}
+  }
+  @keyframes grade-stamp {
+    0% {transform:translate(-50%,4px) scale(.7);opacity:.6}
+    28% {transform:translate(-50%,0) scale(1.11) rotate(-3deg);opacity:1}
+    65% {transform:translate(-50%,0) scale(.96)}
+    100% {transform:translate(-50%,-2px)}
+  }
+}

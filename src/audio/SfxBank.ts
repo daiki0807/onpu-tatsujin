@@ -1,0 +1,114 @@
+/**
+ * CC0 実録効果音（public/sfx/*.mp3）の非同期プリロード＆再生バンク
+ * 読み込み失敗時や未完了時は false を返し、Web Audio 合成音へフォールバックする
+ */
+export const SFX_IDS = [
+  'sword_slash',
+  'sword_slash_heavy',
+  'sword_draw',
+  'swish',
+  'parry',
+  'gong',
+  'firework',
+  'boom',
+  'thunder',
+  'wave',
+  'roar',
+  'spell',
+] as const;
+
+export type SfxId = (typeof SFX_IDS)[number];
+
+export interface PlaySfxOptions {
+  volume?: number;
+  rate?: number;
+  atTime?: number;
+  maxDuration?: number;
+  track?: AudioScheduledSourceNode[];
+}
+
+class SfxBank {
+  private buffers = new Map<SfxId, AudioBuffer>();
+  private loading = new Map<SfxId, Promise<AudioBuffer | null>>();
+
+  public preloadAll(ctx: AudioContext): void {
+    for (const id of SFX_IDS) {
+      void this.load(ctx, id);
+    }
+  }
+
+  public has(id: SfxId): boolean {
+    return this.buffers.has(id);
+  }
+
+  private load(ctx: AudioContext, id: SfxId): Promise<AudioBuffer | null> {
+    const cached = this.buffers.get(id);
+    if (cached) return Promise.resolve(cached);
+
+    const inflight = this.loading.get(id);
+    if (inflight) return inflight;
+
+    const promise = (async () => {
+      try {
+        if (typeof fetch !== 'function' || typeof document === 'undefined') return null;
+        const url = new URL(`sfx/${id}.mp3`, document.baseURI).href;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr);
+        this.buffers.set(id, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.loading.delete(id);
+      }
+    })();
+
+    this.loading.set(id, promise);
+    return promise;
+  }
+
+  public play(
+    ctx: AudioContext,
+    dest: AudioNode,
+    id: SfxId,
+    opts: PlaySfxOptions = {}
+  ): boolean {
+    const buffer = this.buffers.get(id);
+    if (!buffer) {
+      void this.load(ctx, id);
+      return false;
+    }
+
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const rate = Math.max(0.1, opts.rate ?? 1);
+      src.playbackRate.setValueAtTime(rate, ctx.currentTime);
+
+      const gain = ctx.createGain();
+      const vol = Math.max(0.0001, opts.volume ?? 0.85);
+      const startAt = Math.max(ctx.currentTime, opts.atTime ?? ctx.currentTime);
+      gain.gain.setValueAtTime(vol, startAt);
+
+      src.connect(gain);
+      gain.connect(dest);
+      src.start(startAt);
+
+      if (opts.maxDuration && opts.maxDuration > 0.04) {
+        const fadeEnd = startAt + opts.maxDuration;
+        gain.gain.setValueAtTime(vol, Math.max(startAt, fadeEnd - 0.06));
+        gain.gain.exponentialRampToValueAtTime(0.0001, fadeEnd);
+        src.stop(fadeEnd + 0.02);
+      }
+
+      opts.track?.push(src);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export const sfxBank = new SfxBank();

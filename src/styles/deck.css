@@ -1,0 +1,65 @@
+.select-screen .select-main {max-width:990px;gap:12px;color:#fff8db}
+.deck-tools,.deck-name {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.deck-tools details[open] {width:100%}
+.deck-tools details[open]+div {display:none}
+.deck-tools summary {width:fit-content;cursor:pointer;padding:9px 14px;border:1px solid #ffc87888;border-radius:20px;background:#170f2aaa;font-weight:900}
+.deck-tools summary::marker {content:''}
+.deck-tools details[open] summary {background:#753828;margin-bottom:8px}
+.select-screen .festival-section-head h2,.song-deck h2 {font:900 1.14rem/1.55 var(--font-display);margin:0 0 8px;color:#fff0bd}
+.select-screen .festival-practice-card {padding:10px 14px;background:#181731dd;border-radius:16px}
+.select-screen .festival-practice-card h3 {margin:2px 0;font-size:.9rem}
+.practice-stars {color:#ffd55c;letter-spacing:2px}
+.song-deck {margin-bottom:10px}
+.sleeve-list {display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.sleeve-list button {display:flex;align-items:center;gap:8px;border:2px solid #9389ad66;border-radius:14px;background:#1a1731;color:#fff;padding:6px;text-align:left;font-weight:900;font-size:.92rem}
+.sleeve-list button[aria-pressed=true] {border-color:#ffd76b;background:#7c3029;box-shadow:0 0 14px #fc983b52;color:#fff3ce}
+.sleeve {display:grid;position:relative;isolation:isolate;width:56px;flex:none;border-radius:9%;overflow:hidden;place-items:center;aspect-ratio:6/5;box-shadow:inset 0 0 0 1px #fffc}
+.sleeve svg {position:absolute;width:100%;inset:0;z-index:-1}
+.sleeve-kirakira {background:linear-gradient(#222471,#8051c1)}
+.sleeve-mary {background:linear-gradient(#4bccfb,#fff5bd)}
+.sleeve-saints {background:linear-gradient(#e95d58,#ffc362)}
+.sleeve-matsuri {background:linear-gradient(#221144,#df4562)}
+.sleeve .game-icon {width:56%;height:auto;filter:drop-shadow(0 3px 2px #36103988)}
+.deck-detail {margin-top:14px;display:grid;grid-template-columns:24% 1fr;gap:12px 26px;align-items:center;padding:18px;border-radius:23px;background:linear-gradient(110deg,color-mix(in srgb,var(--track) 22%,#171532),#12102a 77%);border:2px solid var(--track);box-shadow:0 6px 0 #100c20}
+.deck-art {grid-row:span 2;position:relative;isolation:isolate}
+.deck-art::before {content:"";width:75%;aspect-ratio:1;border-radius:50%;position:absolute;right:-7%;top:5%;background:repeating-radial-gradient(#15142b,#393647 2px,#14132c 4px);box-shadow:0 0 0 2px #fff5}
+.deck-art .sleeve {width:92%;rotate:-5deg;border:3px solid #ffefbe;box-shadow:0 8px 16px #08061777}
+.deck-name h3 {font:900 clamp(1.3rem,3vw,1.85rem)/1.5 var(--font-display);margin:0}
+.deck-name .song-preview {width:auto;flex:none;font-weight:900;color:#512709;background:#ffe5a4;border-radius:30px;min-height:44px;padding:6px 15px}
+.deck-name .song-preview[aria-pressed=true] {color:white;background:#116860}
+.deck-song p,.deck-hint {margin:6px 0 0;font-weight:700;font-size:.9rem}
+.deck-hint {margin-top:14px;text-align:center}
+.deck-levels {display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.deck-levels .btn-diff-play {box-shadow:0 4px 0 #09081c;border-width:3px;padding:6px 1px}
+.level-stars {letter-spacing:2px;font-size:1rem}
+.deck-levels small {font-weight:900}
+@media(max-width:760px){
+  .select-screen .select-main {padding:10px}
+  .deck-tools summary {font-size:.86rem;padding:8px}
+  .deck-tools .option-group {gap:4px}
+  .select-screen .select-main .practice-cards-row {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .select-screen .festival-practice-card {position:relative;text-align:center;padding:7px 1px}
+  .select-screen .practice-card-top {justify-content:center;margin:0}
+  .select-screen .practice-card-top .diff-pill {padding:4px;font-size:.75rem}
+  .select-screen .festival-practice-card .clear-stamp {position:static;margin:0;font-size:.8rem}
+  .select-screen .practice-card-top {gap:1px}
+  .select-screen .festival-practice-card :is(.practice-icon,.preview-mini-svgs) {display:none}
+  .select-screen .festival-practice-card p {font-size:.68rem}
+  .select-screen .festival-practice-card small {display:block}
+
+  .sleeve-list {gap:5px}
+  .sleeve-list button {flex-direction:column;gap:4px;text-align:center;font-size:.75rem;line-height:1.45;padding:4px 2px}
+  .sleeve-list .sleeve {width:90%;max-width:86px}
+  .deck-detail {grid-template-columns:28% 1fr;padding:12px 9px;gap:12px 14px}
+  .deck-art {grid-row:auto}
+  .deck-levels {grid-column:1/-1;gap:5px}
+  .deck-levels .diff-btn-main {font-size:.82rem}
+  .deck-name {flex-wrap:wrap;gap:4px}
+  .deck-name h3 {font-size:1.02rem}
+  .deck-name .song-preview {font-size:.84rem;min-height:40px;padding:4px 12px}
+  .deck-song p,.deck-hint {font-size:.78rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  .deck-art {animation:flip-sleeve .3s ease-out}
+  @keyframes flip-sleeve {from {opacity:.3;transform:perspective(500px) rotateY(-40deg) translateX(-6%)}}
+}

@@ -1,0 +1,78 @@
+.title-screen .title-main{
+ padding:0;flex-direction:column;align-items:stretch;
+ background:#17132c;
+}
+.foyer{
+ --h:5px;position:relative;flex:1;min-height:350px;overflow:hidden;
+}
+.title-screen .foyer .title-hero-3d-wrap{
+ position:absolute;inset:0;height:auto;border:0;border-radius:0;touch-action:manipulation;
+ background:
+ radial-gradient(circle at 90% 17%,#fffaca 0 calc(3 * var(--h)),#ffbf4766 calc(4 * var(--h)),transparent calc(9 * var(--h))),
+ radial-gradient(circle at 18% 20%,#fff9 .8px,transparent 1.3px) 0 0/67px 59px,
+ radial-gradient(circle at 76% 26%,#fff9 .8px,transparent 1.2px) 0 0/43px 51px,
+ linear-gradient(#151136,#673577 27%,#fd9966 42%,#251736 49%);
+}
+.title-screen .foyer .title-hero-3d-wrap::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(90deg,#0f0a2477,transparent 60%),linear-gradient(transparent 82%,#17132c);
+}
+.foyer-copy{
+ position:absolute;inset:0 auto 0 0;width:46%;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;gap:min(calc(3 * var(--h)),24px);pointer-events:none;
+}
+.foyer-copy .festival-logo-heading{margin:0}
+.foyer .foyer-copy .festival-logo-img{width:min(41vw,calc(84 * var(--h)),580px);filter:drop-shadow(0 6px 0 #5a1420) drop-shadow(0 8px 14px #10051dc9)}
+.foyer-copy button{
+ pointer-events:auto;transition:transform .17s,color .17s;display:flex;align-items:center;justify-content:center;
+}
+.foyer-copy .card-play{
+ border-radius:100px;border:4px solid #ffea89;color:#fffcea;
+ font:900 clamp(1.6rem,min(4vw,calc(6 * var(--h))),3.4rem)/1.35 var(--font-display);
+ text-shadow:0 3px 1px #93111d;width:min(38vw,calc(72 * var(--h)),470px);
+ gap:.3em;padding:.23em .4em;
+ background:linear-gradient(#ffac3c,#f64318 54%,#e5131d);
+ box-shadow:inset 0 3px 0 #fff8,0 6px #9e2409,0 8px #ffb239,0 12px 22px #17052477;
+}
+.foyer-copy .card-play .icon-play {font-size:.66em}
+.foyer-help{
+ margin-top:7px;border:1px solid #ffe095a6;background:#201939dc;color:#fff2cb;border-radius:28px;
+ min-height:40px;font:700 1rem var(--font-display);padding:5px 22px;
+}
+.foyer-copy button:hover{transform:scale(1.04)}
+.foyer-copy button:active{transform:translateY(3px) scale(.98)}
+.foyer .mochi-guide{position:absolute;left:56%;bottom:6%;max-width:42%}
+.title-screen .adventure-links{
+ width:min(100%,1340px);margin:0 auto;padding:12px 20px 24px;
+ grid-template-columns:repeat(6,minmax(0,1fr));
+}
+.title-screen .adv-tile{font:700 clamp(.72rem,1.28vw,1.06rem)/1.35 var(--font-display);padding:10px 4px 9px}
+.title-screen .adv-tile .game-icon{font-size:2.35rem;filter:drop-shadow(0 5px 6px #17052485);transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.title-screen .adv-tile:hover .game-icon{transform:translateY(-2px) scale(1.07)}
+.adventure-links .card-zukan{background:linear-gradient(#43bcff,#06568f)}
+.adventure-links .card-compose{background:linear-gradient(#c48cff,#5b21b6)}
+@media(max-width:850px){
+ .title-screen .adventure-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 6px;padding:8px 8px 18px}
+ .title-screen .adv-tile{font-size:clamp(.7rem,2.75vw,.9rem);padding:6px 2px;border-radius:16px}
+ .title-screen .adv-tile .game-icon{font-size:1.82rem}
+}
+@media(max-width:620px){
+ .foyer{min-height:460px}
+}
+ .foyer[data-tall] .foyer-copy{width:100%;justify-content:start;padding:calc(2 * var(--h)) 0;gap:calc(1 * var(--h))}
+ .foyer[data-tall] .foyer-copy .festival-logo-img{width:min(75vw,calc(52 * var(--h)))}
+ .foyer[data-tall] .foyer-copy .card-play{width:min(76vw,calc(55 * var(--h)));margin-top:auto;font-size:clamp(1.5rem,calc(5 * var(--h)),2.7rem)}
+ .foyer[data-tall] .mochi-guide{left:50%;bottom:27%;translate:-50% 0;max-width:94%;width:max-content;padding:3px 10px}
+ .foyer[data-tall] .mochi-avatar{width:33px;height:33px}
+ .foyer[data-tall] .mochi-name{display:none}
+ .foyer[data-tall] .mochi-text{font-size:.81rem}
+ .foyer[data-tall] .foyer-help{font-size:.85rem}
+@media(prefers-reduced-motion:reduce){
+ .foyer .festival-logo-img{animation:none}
+}
+.foyer .drum-fallback{
+ background:url('../assets/icons/taiko.webp') no-repeat 81% 52% / min(35vw,calc(60 * var(--h)));
+}
+.foyer[data-tall] .drum-fallback{
+ background-position:center 54%;background-size:calc(32 * var(--h));
+}

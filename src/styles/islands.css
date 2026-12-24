@@ -1,0 +1,75 @@
+.adventure .journey.islands{
+  height:auto;aspect-ratio:1.83;align-items:stretch;
+  background:radial-gradient(circle at 50% 4%,#ffedc5 1px,transparent 2px) 7px 6px/73px 57px,
+    radial-gradient(ellipse at 15% 0,#86376c,transparent 58%),linear-gradient(165deg,#122043,#394380 65%,#178d9c);
+}
+.islands canvas{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.adventure main .journey.islands button{
+  background:transparent;box-shadow:none;border:none;outline:none;min-width:0;width:100%;
+  gap:0;padding:0 0 4%;border-radius:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-end;color:white;font-size:clamp(.78rem,1.6vw,1.04rem)
+}
+.adventure main .journey.islands button strong {
+  display:block;white-space:nowrap;border-radius:23px;padding:3px 10px;background:#103859;
+  color:#fffbe0;box-shadow:0 3px #14142d;border:1px solid #accada;
+}
+.adventure main .journey.islands button:disabled strong{background:#202040;color:#e0e3ff;border-color:#6d7095}
+.adventure main .journey.islands button.here strong{background:#b73316;border:2px solid #ffda66}
+.adventure main .journey.islands button:focus-visible strong,.adventure main .journey.islands button:enabled:hover strong{outline:3px solid #fff2b3}
+.islands button small{padding-top:4px;text-shadow:0 1px 3px #112}
+.islands.is-ready button span{display:none}
+.islands button span{margin-bottom:7%}
+.adventure .boss-roster{margin-top:18px}
+@media(max-width:740px){
+ .adventure .journey.islands{aspect-ratio:.76;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);min-height:472px}
+ .journey.islands button:nth-of-type(3){grid-area:2/2}
+ .journey.islands button:nth-of-type(4){grid-area:2/1}
+ .journey.islands button:nth-of-type(5){grid-area:3/1}
+ .adventure main .journey.islands button{font-size:clamp(.68rem,3.2vw,.94rem)}
+ .adventure main .journey.islands button strong{padding:2px 5px}
+ .islands button small{font-size:.68rem}
+}
+
+.archipelago.adventure {
+  background:radial-gradient(ellipse at 0 15%,#403154,transparent 50%),linear-gradient(#121a35,#0c2944 70%,#171930);
+}
+.archipelago.adventure main {width:min(1110px,97%);margin-top:6px}
+.archipelago.adventure main section {
+  background:linear-gradient(125deg,#203556,#121d38 60%,#202942);
+  border:1px solid #d6af72;box-shadow:inset 0 0 0 4px #131b30,0 12px 36px #080c2199;
+  padding:16px 12px;color:#fff7df;
+}
+.archipelago.adventure nav {gap:6px;padding:4px;background:#0d152bbb;border:1px solid #b6badd38;border-radius:19px;margin-bottom:10px}
+.archipelago.adventure nav button {background:transparent;box-shadow:none;border-radius:14px;color:#f6ebd2}
+.archipelago.adventure nav button[aria-pressed=true] {
+  background:linear-gradient(#e05127,#ad2c22);box-shadow:inset 0 0 0 1px #ffcb73,0 2px 5px #110a1c;
+}
+.archipelago .xp-line {padding:3px 0 8px}
+.archipelago .xp-line progress {height:11px}
+.archipelago .island-heading {font:normal clamp(1.15rem,2.7vw,1.58rem)/1.5 var(--font-display);margin:0;color:#fff1c7}
+.archipelago .island-heading .journey-count {color:#ffce78;font-size:.88rem;white-space:nowrap}
+.archipelago.adventure .island-guide {color:#d0e8f6;margin:4px 0 12px;font-size:.91rem}
+.archipelago .journey.islands {aspect-ratio:1.68;isolation:isolate;box-shadow:0 0 0 1px #d2e0ff44}
+.archipelago .journey.islands button strong {border:1px solid #ffe2a8a6;box-shadow:0 2px 4px #0716298c;border-radius:10px;padding:4px 13px}
+.archipelago .journey.islands button:disabled strong {background:#101931eb;color:#faedcf;border-color:#afc5d788}
+.archipelago .journey.islands button.here strong {background:linear-gradient(#ed5926,#a6291e);box-shadow:0 0 14px #ff9d285c}
+.archipelago .islands button small {color:#fff;font-weight:800;text-shadow:0 1px 3px #031227,0 0 4px #031227}
+.archipelago .journey.islands button {padding-bottom:3%}
+.archipelago .boss-roster {color:#ffebc3}
+@media(max-width:740px){
+  .archipelago .journey.islands {aspect-ratio:.7;min-height:480px}
+  .archipelago.adventure main section {padding:10px 6px}
+  .archipelago.adventure nav {gap:3px}
+  .archipelago.adventure nav button {padding:5px;font-size:.83rem}
+  .archipelago .journey.islands button strong {padding:3px 6px}
+  .archipelago.adventure .island-guide {font-size:.76rem}
+  .archipelago .island-heading .journey-count {font-size:.74rem}
+}
+@media(min-width:741px) and (max-height:910px){
+ .archipelago.adventure main {width:min(97%,max(710px,calc((100dvh - 208px) * 1.68)))}
+ .archipelago.adventure main section {padding:8px}
+ .archipelago.adventure .island-heading {display:inline-block;font-size:1.15rem}
+ .archipelago.adventure .island-guide {display:inline-block;font-size:.82rem;margin:4px 0 9px 18px}
+ .archipelago.adventure nav button {padding:5px;min-height:40px}
+ .archipelago .xp-line {padding:0 0 5px}
+}

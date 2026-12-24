@@ -1,0 +1,717 @@
+import { prefersReducedMotion } from '../game/motion';
+import { ChargeBanner } from './ChargeBanner';
+import { FinisherCharge, FIRE_MS, IMPACT_MS } from '../game/finisher';
+import { GameIcon } from './GameIcon';
+import { BossPhase, TurnGuide } from './Battle';
+import { BossQuizOverlay } from './BossQuizOverlay';
+import { BossQuizQuestion, BossQuizSummary, buildBossQuiz } from '../game/bossQuiz';
+import { guardianOf, judgeFight } from '../game/guardians';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { soundEngine } from '../audio/SoundEngine';
+import { PauseControl, PauseView } from '../audio/PauseControl';
+import { PauseOverlay } from './PauseOverlay';
+import { FeedbackPopup, JudgeEngine } from '../game/JudgeEngine';
+import { AppSettings, GameResultData, StageChart } from '../types/music';
+import { LaneFxHandle, RhythmLane } from './RhythmLane';
+import { R, SegText } from './RubyText';
+import { TaikoStage3D, TaikoStage3DHandle } from './TaikoStage3D';
+
+interface GameScreenProps {
+  pet: import('../game/adventure').Progress;
+  adventure:boolean;
+  chart: StageChart;
+  settings: AppSettings;
+  onToggleFurigana: () => void;
+  onToggleGuide: () => void;
+  onBack: () => void;
+  onFinish: (result: GameResultData) => void;
+  isMobileLayout: boolean;
+}
+
+const COUNT_IN_BEATS = 4;
+
+export const GameScreen: React.FC<GameScreenProps> = ({
+  chart, pet, adventure,
+  settings,
+  onToggleFurigana,
+  onToggleGuide,
+  onBack,
+  onFinish,
+  isMobileLayout,
+}) => {
+  const boss = guardianOf(chart);
+  const [intro, setIntro] = useState(!!boss);
+  const endIntro = useCallback(() => setIntro(false), []);
+  const blind = chart.ear === 3;
+  const taiko3DRef = useRef<TaikoStage3DHandle>(null);
+  const laneFxRef = useRef<LaneFxHandle>(null);
+  const scrollWorldRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+
+  const finishRef = useRef(onFinish);
+  finishRef.current = onFinish;
+  const [bossPhase, setBossPhase] = useState<BossPhase>('rhythm');
+  const bossPhaseRef = useRef<BossPhase>('rhythm');
+  bossPhaseRef.current = bossPhase;
+  const [quizQuestions, setQuizQuestions] = useState<BossQuizQuestion[]>([]);
+  const quizSummaryRef = useRef<BossQuizSummary | undefined>(undefined);
+  const pendingResultRef = useRef<GameResultData | null>(null);
+  const [charge] = useState(() => new FinisherCharge());
+  const [chargeHits,setChargeHits] = useState(0);
+  const [landed,setLanded] = useState(false);
+  const impactTimerRef = useRef<number | null>(null);
+  const finisherTimerRef = useRef<number | null>(null);
+  const koTimerRef = useRef<number | null>(null);
+  const prevDamageRef = useRef<number>(0);
+  const transformedRef = useRef<boolean>(false);
+  const [hurt, setHurt] = useState(false);
+  const hurtTimerRef = useRef<number | null>(null);
+  const [initialEngine] = useState(() =>
+    new JudgeEngine(chart, settings.tempoScale, {}, settings.judgeMode)
+  );
+  const engineRef = useRef(initialEngine);
+  const startAudioSecRef = useRef<number>(0);
+  const nextMetronomeBeatRef = useRef<number>(-COUNT_IN_BEATS);
+  const finishedRef = useRef<boolean>(false);
+  const pauseRef = useRef<PauseControl | null>(null);
+  const stopPlaybackRef = useRef<() => void>(() => {});
+  const [pauseView, setPauseView] = useState<PauseView>('playing');
+
+  const [halfBeat,setHalfBeat]=useState(-4);
+  const [integerBeat, setIntegerBeat] = useState<number>(-COUNT_IN_BEATS);
+  const [score, setScore] = useState<number>(0);
+  const [combo, setCombo] = useState<number>(0);
+  const [comboCutin, setComboCutin] = useState<number | null>(null);
+  const prevComboRef = useRef<number>(0);
+  const prevSkillsRef = useRef<number>(0);
+  const prevGuardsRef = useRef<number>(0);
+  const cutinTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const prev = prevComboRef.current;
+    prevComboRef.current = combo;
+    if (combo > prev && [5, 10, 20, 30, 50].includes(combo)) {
+      setComboCutin(combo);
+      if (cutinTimerRef.current !== null) window.clearTimeout(cutinTimerRef.current);
+      cutinTimerRef.current = window.setTimeout(() => {
+        setComboCutin(null);
+        cutinTimerRef.current = null;
+      }, 950);
+    }
+  }, [combo]);
+
+  useEffect(() => {
+    return () => {
+      if (cutinTimerRef.current !== null) window.clearTimeout(cutinTimerRef.current);
+      if (impactTimerRef.current !== null) window.clearTimeout(impactTimerRef.current);
+      if (finisherTimerRef.current !== null) window.clearTimeout(finisherTimerRef.current);
+      if (koTimerRef.current !== null) window.clearTimeout(koTimerRef.current);
+      if (hurtTimerRef.current !== null) window.clearTimeout(hurtTimerRef.current);
+    };
+  }, []);
+  const [popup, setPopup] = useState<FeedbackPopup | null>(null);
+  const [isPressed, setIsPressed] = useState<boolean>(false);
+  const hitTriggeredInPressRef = useRef<boolean>(false);
+  const [renderTick, setRenderTick] = useState<number>(0);
+
+  const pxPerBeat = isMobileLayout ? 126 : 180;
+  const judgeLineX = isMobileLayout ? 64 : 114;
+  const pxPerBeatRef = useRef(pxPerBeat);
+  pxPerBeatRef.current = pxPerBeat;
+
+  const showScore = useCallback(() => {
+    const { score, combo } = engineRef.current;
+    setScore(score);
+    setCombo(combo);
+    taiko3DRef.current?.setCombo(combo);
+  }, []);
+
+  /** ボスのわざ返しが新しく成功していたら、その音を鳴らす */
+  const playNewSkill = useCallback((skills: number) => {
+    if (!boss || skills <= prevSkillsRef.current) return;
+    prevSkillsRef.current = skills;
+    if (boss.index > 0) soundEngine.playSkillHit(boss.model);
+  }, [boss]);
+
+  /** 叩いた・離した直後の点数・コンボ・判定の文字を画面に出す */
+  const showInputResult = useCallback(() => {
+    const engine = engineRef.current;
+    showScore();
+    if (boss && bossPhaseRef.current === 'rhythm') {
+      playNewSkill(judgeFight(boss, engine.targets, false).skills);
+    }
+    setRenderTick((t) => t + 1);
+    if (engine.latestPopup) setPopup(engine.latestPopup);
+  }, [boss, showScore, playNewSkill]);
+
+  // 音声スケジューラ＆60fps GPU直結アニメーションループ
+  useEffect(() => {
+    if (intro) return;
+    let rafId = 0;
+    let schedulerTimer = 0;
+    let stopMelody: (() => void) | undefined;
+    let stopBossBgm: (() => void) | undefined;
+    let cancelled = false;
+    let lastHalf=-4;
+    let lastIntBeat = -COUNT_IN_BEATS;
+    let lastPopupId = -1;
+
+    const engine = new JudgeEngine(
+      chart,
+      settings.tempoScale,
+      {
+        onHit: (grade) => {
+          if (!(blind || boss) || grade !== 'neutral') taiko3DRef.current?.triggerHit(grade);
+          if (!blind && grade !== 'neutral') {
+            hitTriggeredInPressRef.current = true;
+            laneFxRef.current?.trigger(grade);
+          }
+        },
+        onRestSuccess: (demo) => {
+          if (!blind && !(boss && demo)) taiko3DRef.current?.triggerRestSuccess(demo);
+          if (!blind && !demo) laneFxRef.current?.trigger('rest');
+        },
+        onHoldComplete: () => {
+          if (!blind) {
+            taiko3DRef.current?.triggerHoldComplete();
+            laneFxRef.current?.trigger('release');
+          }
+        },
+        onRestOops: () => {
+          taiko3DRef.current?.triggerRestOops();
+          if (!blind) {
+            hitTriggeredInPressRef.current = true;
+            laneFxRef.current?.trigger('miss');
+          }
+        },
+        onHoldStateChange: (holding,demo) => !blind && !(boss && demo) && taiko3DRef.current?.setHoldingState(holding,demo),
+      },
+      settings.judgeMode
+    );
+    engineRef.current = engine;
+    finishedRef.current = false;
+    setRenderTick((t) => t + 1);
+
+    const startPlayback = async () => {
+      // 登場シーン中の着信などで音を再開できないときも、待ち続けずに「つづける」を出す
+      const ctx = soundEngine.getContext();
+      await Promise.race([
+        soundEngine.unlock().catch(() => {}),
+        new Promise((resolve) => window.setTimeout(resolve, 1500)),
+      ]);
+      if (cancelled) return;
+
+      const pause = new PauseControl(ctx, {
+        canPause: () => !finishedRef.current && bossPhaseRef.current === 'rhythm',
+        mute: (on) => soundEngine.setMuted(on),
+        onChange: (view) => {
+          setPauseView(view);
+          if (view === 'paused') setIsPressed(false);
+        },
+      });
+      pauseRef.current = pause;
+
+      const secPerBeat = engine.secPerBeat;
+      const countInStartAudio = ctx.currentTime + 0.35;
+      startAudioSecRef.current = countInStartAudio + COUNT_IN_BEATS * secPerBeat;
+      nextMetronomeBeatRef.current = -COUNT_IN_BEATS;
+      if (chart.melody) stopMelody = soundEngine.playMelody(chart.melody, startAudioSecRef.current, secPerBeat);
+      if (boss) {
+        stopBossBgm = soundEngine.playBossBgm(
+          boss.model,
+          startAudioSecRef.current,
+          secPerBeat,
+          chart.totalBeats,
+          chart.banners,
+          chart.formBeat
+        );
+      }
+
+      schedulerTimer = window.setInterval(() => {
+        if (cancelled || finishedRef.current) return;
+        const nowAudio = soundEngine.currentTime;
+        const lookAheadAudio = nowAudio + 0.12;
+
+        while (true) {
+          const b = nextMetronomeBeatRef.current;
+          if (b >= chart.totalBeats) break;
+          const beatAudioTime = startAudioSecRef.current + b * secPerBeat;
+          if (beatAudioTime > lookAheadAudio) break;
+
+          if (beatAudioTime >= nowAudio - 0.03) {
+            const mod = ((b % 4) + 4) % 4;
+            soundEngine.scheduleMetronomeClick(
+              beatAudioTime,
+              mod === 0,
+              settings.metronomeVolume,
+              b < 0
+            );
+          }
+          nextMetronomeBeatRef.current += 1;
+        }
+
+      }, 25);
+
+      const endPerformance = () => {
+        finishedRef.current = true;
+        clearInterval(schedulerTimer);
+        stopMelody?.();
+        stopBossBgm?.();
+        soundEngine.stopHoldTone(false);
+        taiko3DRef.current?.setHoldingState(false);
+      };
+
+      let cueIndex = 0;
+      // Check each player judgement once, including automatic misses and released holds.
+      let resultIndex = 0;
+      let cleanRun = true;
+      const tick = () => {
+        if (cancelled) return;
+        if (!pause.playing) {
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
+        const nowAudio = soundEngine.currentTime;
+        const elapsedSec = nowAudio - startAudioSecRef.current;
+        const beat = elapsedSec / secPerBeat;
+
+        // 1. GPU直結：スクロール層とプログレスバーと3Dステージの拍同期をDOM/Ref直接更新（React再描画ゼロ！）
+        if (scrollWorldRef.current) {
+          scrollWorldRef.current.style.transform = `translate3d(${-beat * pxPerBeatRef.current}px, 0, 0)`;
+        }
+        if (progressBarRef.current) {
+          const ratio = Math.min(1, Math.max(0, beat / chart.totalBeats));
+          progressBarRef.current.style.transform = `scaleX(${ratio})`;
+        }
+        while (cueIndex < engine.targets.length) {
+          const t = engine.targets[cueIndex];
+          if (beat < t.startBeat + t.durationBeats) break;
+          cueIndex++;
+        }
+        const current = engine.targets[cueIndex];
+        const cue = current && beat >= current.startBeat ? current : undefined;
+
+
+        // 2. 判定更新（状態変化があったフレームだけ軽量更新）
+        const changed = engine.update(elapsedSec);
+        let justMissed = false;
+        while (resultIndex < engine.targets.length) {
+          const note = engine.targets[resultIndex];
+          if (!note.isTeacher) {
+            if (note.status !== 'judged') break;
+            if (note.grade === 'miss') {
+              justMissed = true;
+              cleanRun = false;
+            }
+          }
+          resultIndex++;
+        }
+        const nearPerfect = cleanRun && engine.combo > 0 && beat >= chart.totalBeats - 4;
+        const finale = boss
+          ? bossPhaseRef.current === 'finisher_firing'
+          : beat >= chart.totalBeats && engine.targets.every(t =>
+              t.isTeacher || (t.status === 'judged' && t.grade !== 'miss')
+            );
+        taiko3DRef.current?.setBeatPhase(Math.max(-COUNT_IN_BEATS, beat), blind ? undefined : cue?.action, finale, nearPerfect, justMissed);
+        if (changed) {
+          showScore();
+          if (boss && bossPhaseRef.current === 'rhythm') {
+            const cur = judgeFight(boss, engine.targets, false);
+            playNewSkill(cur.skills);
+            if (cur.guards > prevGuardsRef.current) {
+              prevGuardsRef.current = cur.guards;
+              soundEngine.playGuardReflect();
+            }
+          }
+          setRenderTick((t) => t + 1);
+        }
+
+        // 3. 整数拍が変わったときだけ拍ランプ・カウントインを更新
+        const floored = Math.max(-COUNT_IN_BEATS, Math.floor(beat));
+        if(boss){
+          const half=Math.floor(beat*2)/2;
+          if(lastHalf!==half){lastHalf=half;setHalfBeat(half)}
+        }
+        if (floored !== lastIntBeat) {
+          lastIntBeat = floored;
+          setIntegerBeat(floored);
+        }
+
+        // 4. ポップアップ表示期限管理
+        const activePopup =
+          engine.latestPopup && elapsedSec - engine.latestPopup.createdAtSec < 0.62
+            ? engine.latestPopup
+            : null;
+        const nextPopupId = activePopup?.id ?? -1;
+        if (nextPopupId !== lastPopupId) {
+          lastPopupId = nextPopupId;
+          setPopup(activePopup);
+        }
+
+        // 変身タイムの3拍目で、ボスが雄叫びを上げて第二形態に（画面の閃光・3Dの変化と同じ拍）
+        if (boss && !finishedRef.current && bossPhaseRef.current === 'rhythm'
+          && !transformedRef.current && beat >= boss.formBeat + 2) {
+          transformedRef.current = true;
+          soundEngine.playBossTransform();
+        }
+
+        // ボスの攻撃でハートがなくなったら、その場で負け
+        if (boss && !finishedRef.current && bossPhaseRef.current === 'rhythm') {
+          const cur = judgeFight(boss, engine.targets, false);
+          if (cur.damage > prevDamageRef.current) {
+            prevDamageRef.current = cur.damage;
+            if (!cur.ko) soundEngine.playPlayerHurt();
+            setHurt(true);
+            if (hurtTimerRef.current !== null) window.clearTimeout(hurtTimerRef.current);
+            hurtTimerRef.current = window.setTimeout(() => {
+              hurtTimerRef.current = null;
+              setHurt(false);
+            }, 320);
+          }
+          if (cur.ko) {
+            endPerformance();
+            setIsPressed(false);
+            bossPhaseRef.current = 'ko';
+            setBossPhase('ko');
+            soundEngine.playPlayerDown();
+            const reduced = prefersReducedMotion();
+            koTimerRef.current = window.setTimeout(() => {
+              koTimerRef.current = null;
+              finishRef.current(engine.buildResultData(true));
+            }, reduced ? 800 : 1500);
+            return;
+          }
+        }
+
+        if (boss && !finishedRef.current && beat >= chart.totalBeats + 0.8) {
+          const outcome = judgeFight(boss, engine.targets, true);
+          if (outcome.won) {
+            endPerformance();
+            const resultData = engine.buildResultData();
+            pendingResultRef.current = resultData;
+            const questions = buildBossQuiz(boss, resultData.statsByKind);
+            soundEngine.playBossStagger();
+            if (questions.length > 0) {
+              setQuizQuestions(questions);
+              setBossPhase('quiz');
+            } else {
+              setBossPhase('finisher_ready');
+            }
+            return;
+          }
+        }
+
+        if (beat >= chart.totalBeats + (boss ? 3 : 1.2) && !finishedRef.current) {
+          finishedRef.current = true;
+          stopBossBgm?.();
+          soundEngine.stopHoldTone(false);
+          taiko3DRef.current?.setHoldingState(false);
+          finishRef.current(engine.buildResultData());
+          return;
+        }
+
+        rafId = requestAnimationFrame(tick);
+      };
+
+      rafId = requestAnimationFrame(tick);
+      // ボスの登場シーンの間に別の画面へ移っていたとき
+      if (document.hidden || ctx.state !== 'running') pause.pause();
+    };
+
+    startPlayback();
+    const pauseWhenHidden = () => {
+      if (document.hidden) pauseRef.current?.pause();
+    };
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+
+    const stopPlayback = () => {
+      if (cancelled) return;
+      cancelled = true;
+      document.removeEventListener('visibilitychange', pauseWhenHidden);
+      cancelAnimationFrame(rafId);
+      clearInterval(schedulerTimer);
+      stopMelody?.();
+      stopBossBgm?.();
+      soundEngine.stopHoldTone(false);
+      pauseRef.current?.close();
+      pauseRef.current = null;
+    };
+    stopPlaybackRef.current = stopPlayback;
+    return () => {
+      stopPlayback();
+      setPauseView('playing');
+    };
+  }, [intro, chart, settings.tempoScale, settings.metronomeVolume, settings.judgeMode]);
+
+  const fireFinisher = useCallback(() => {
+    if (bossPhaseRef.current !== 'finisher_ready') return;
+    setBossPhase('finisher_firing');
+    bossPhaseRef.current = 'finisher_firing';
+    setIsPressed(false);
+    impactTimerRef.current = window.setTimeout(() => setLanded(true), IMPACT_MS);
+    soundEngine.playBossFinisher(boss?.model);
+    taiko3DRef.current?.triggerFinisher();
+
+    const reduced = prefersReducedMotion();
+    const waitMs = reduced ? 1500 : FIRE_MS;
+
+    if (finisherTimerRef.current !== null) window.clearTimeout(finisherTimerRef.current);
+    finisherTimerRef.current = window.setTimeout(() => {
+      finisherTimerRef.current = null;
+      const base = pendingResultRef.current ?? engineRef.current.buildResultData();
+      finishRef.current({
+        ...base,
+        quiz: quizSummaryRef.current,
+      });
+    }, waitMs);
+  }, [boss?.model]);
+
+  const handleQuizComplete = useCallback((summary: BossQuizSummary) => {
+    quizSummaryRef.current = summary;
+    setBossPhase('finisher_ready');
+    bossPhaseRef.current = 'finisher_ready';
+  }, []);
+
+  const handlePressDown = useCallback(() => {
+    if (bossPhaseRef.current === 'quiz' || bossPhaseRef.current === 'finisher_firing') return;
+    if (bossPhaseRef.current === 'finisher_ready') {
+      if (!charge.tap(performance.now())) return;
+      if (charge.hits === 1) {
+        finisherTimerRef.current = window.setTimeout(fireFinisher, charge.deadline - performance.now());
+      }
+      setChargeHits(charge.hits);
+      taiko3DRef.current?.triggerHit('neutral');
+      soundEngine.playChargeHit(charge.hits,charge.power);
+      return;
+    }
+    if (finishedRef.current || pauseRef.current?.playing === false) return;
+    setIsPressed(true);
+    hitTriggeredInPressRef.current = false;
+
+    const elapsedSec = soundEngine.currentTime - startAudioSecRef.current;
+    engineRef.current.handlePressDown(elapsedSec);
+    if (!blind && !hitTriggeredInPressRef.current) {
+      laneFxRef.current?.trigger('empty');
+    }
+    showInputResult();
+  }, [blind, charge, fireFinisher, showInputResult]);
+
+  const handlePressUp = useCallback(() => {
+    setIsPressed(false);
+    if (bossPhaseRef.current !== 'rhythm' || finishedRef.current) return;
+    if (pauseRef.current?.playing === false) return;
+    const elapsedSec = soundEngine.currentTime - startAudioSecRef.current;
+    engineRef.current.handlePressUp(elapsedSec);
+    showInputResult();
+  }, [showInputResult]);
+
+  const block=boss && chart.blocks.find(b=>halfBeat>=b.startBeat && halfBeat<b.startBeat+b.durationBeats);
+  const rawFight=boss ? judgeFight(boss,engineRef.current.targets,integerBeat>=chart.totalBeats) : undefined;
+  const displayedHp = rawFight
+    ? landed
+      ? 0
+      : rawFight.won
+      ? 1
+      : rawFight.hp
+    : 0;
+  const fight=boss && rawFight ? {...rawFight,
+    hp: displayedHp,
+    guardian:boss,block,beat:integerBeat,secPerBeat:engineRef.current.secPerBeat,
+    phase: bossPhase, chargeHits,
+    failedGuard:engineRef.current.targets.some(t=>!t.isTeacher && t.action==='rest' && t.startBeat===block?.startBeat && t.grade==='miss')} : undefined;
+  const heartsLeft = fight ? Math.max(0, fight.hearts - fight.damage) : 0;
+  const activeBeatIndex = ((integerBeat % 4) + 4) % 4;
+  const isCountingIn = integerBeat < 0;
+  const countInNumber = Math.min(4, Math.max(1, integerBeat + 5));
+
+  const activeBanner = chart.banners?.find(
+    (b) => integerBeat >= b.startBeat && integerBeat < b.endBeat
+  );
+
+  return (
+    <div data-intro={intro || undefined} data-hurt={hurt || undefined} data-guardian={boss?.model} data-turn={activeBanner?.type} className={`game-screen game-3d-theme ${boss?"boss-game":""} ${isMobileLayout ? 'game-mobile' : 'game-desktop'}`}>
+      {/* 上部バー */}
+      <header className="game-topbar">
+        <div className="game-topbar-left">
+        <button type="button" className="btn-ghost-sm" onClick={onBack} aria-label={adventure ? 'ひろばに もどる' : '曲えらびに もどる'}>
+          ← <span className="game-back-label">{adventure ? 'ひろば' : <><R k="曲" r="きょく" />えらび</>}</span>
+        </button>
+
+        <button
+          type="button"
+          className="btn-ghost-sm game-pause-button"
+          aria-label="とめる"
+          disabled={intro || bossPhase !== 'rhythm'}
+          onClick={() => pauseRef.current?.pause()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        </button>
+        </div>
+
+        <div className="game-song-badge">
+          <span><GameIcon name={chart.icon}/></span>
+          <strong>
+            <SegText segments={chart.titleSegments} />
+          </strong>
+          {settings.tempoScale < 1 && <span className="tempo-pill">ゆっくり</span>}
+        </div>
+
+        <div className="game-quick-toggles">
+          <button
+            type="button"
+            className={`pill-toggle ${settings.furigana ? 'on' : ''}`}
+            onClick={onToggleFurigana}
+          >
+            ふりがな {settings.furigana ? 'ON' : 'OFF'}
+          </button>
+          {!chart.ear && <button
+            type="button"
+            className={`pill-toggle ${settings.showGuide ? 'on' : ''}`}
+            onClick={onToggleGuide}
+          >
+            ガイド {settings.showGuide ? 'ON' : 'OFF'}
+          </button>}
+        </div>
+      </header>
+
+      {/* 進行プログレスバー */}
+      <div className="song-progress-bar">
+        <div ref={progressBarRef} className="song-progress-fill" style={{ transform: 'scaleX(0)' }} />
+      </div>
+
+      {/* ステータス（4拍メトロノームランプ ＋ スコア・コンボ） */}
+      <div className="game-hud-row">
+        <div className="beat-lamps" aria-label="4拍カウント">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className={`beat-lamp ${activeBeatIndex === i ? 'lit' : ''} ${i === 0 ? 'first-beat' : ''}`}
+            >
+              {i + 1}
+            </div>
+          ))}
+        </div>
+
+        {fight && <div className="boss-hp"><GameIcon name={fight.guardian.index===0?'oni':chart.icon}/> {fight.guardian.name}
+          <span role="meter" aria-label={fight.guardian.name+'の力'} aria-valuenow={fight.hp} aria-valuemin={0} aria-valuemax={fight.guardian.goal+1}>
+            <i className="hp-trail" style={{width:fight.hp/(fight.guardian.goal+1)*100+'%'}}/>
+            <i style={{width:fight.hp/(fight.guardian.goal+1)*100+'%'}}/>
+          </span>
+        </div>}
+        {fight && <div className="player-hearts" role="img" aria-label={'のこり ハート '+heartsLeft}
+          data-pinch={heartsLeft===1 || undefined}>
+          {Array.from({length:fight.hearts},(_,i)=><svg key={i} viewBox="0 0 24 24" data-lost={i>=heartsLeft || undefined}>
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>)}
+        </div>}
+        {!boss && activeBanner && !isCountingIn && (
+          <div key={activeBanner.type} className={`turn-banner banner-${activeBanner.type}`}>
+            {chart.original && <b>{Math.floor(integerBeat / 8) + 1}/3　</b>}
+            {activeBanner.type === 'listen' ? (
+              <>
+                <GameIcon name="listen"/> <R k="お手本" r="おてほん" />を きいてね！
+              </>
+            ) : (
+              <><GameIcon name="taiko"/> きみのばん！ まねしてね！</>
+            )}
+          </div>
+        )}
+
+        <div className="score-combo-box">
+          {!boss && combo >= 10 && <span className="fever-badge"><GameIcon name="sparkle"/> フィーバー！</span>}
+          <div className={`combo-pill ${combo >= 5 ? 'combo-hot' : ''}`}>
+            <strong key={combo} className={combo ? "combo-gain" : undefined}>{combo}</strong> コンボ{combo >= 5 && <GameIcon name="fire"/>}
+          </div>
+          <div className="score-pill">
+            <strong>{score}</strong> <R k="点" r="てん" />
+          </div>
+        </div>
+      </div>
+
+      {/* 60fpsなめらかリズムレーン */}
+      <div className="lane-stage-container">
+        {boss && (bossPhase === 'finisher_ready' || bossPhase === 'finisher_firing') && (
+          <ChargeBanner name={boss.finish} hits={chargeHits} deadline={charge.deadline}
+            onTap={handlePressDown} firing={bossPhase==='finisher_firing'}/>
+        )}
+        {isCountingIn && bossPhase === 'rhythm' && (
+          <div className="count-in-banner">
+            <span className="count-in-sub">{boss ? 'まずは おてほんを きこう！' : 'リズムにあわせて スタート！'}</span>
+            <strong key={countInNumber} className="count-in-num">{countInNumber}</strong>
+          </div>
+        )}
+
+        {blind ? (
+          <div className="blind-lane">
+            {!isCountingIn && (
+              <span key={activeBanner?.type ?? 'idle'} className="blind-cue">
+                {activeBanner?.type === 'listen' ? (
+                  <>
+                    <GameIcon name="ear" /> よくきこう
+                  </>
+                ) : (
+                  <>
+                    <GameIcon name="taiko" /> こんどは きみのばん！
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+        ) : <RhythmLane
+          scrollWorldRef={scrollWorldRef}
+          laneFxRef={laneFxRef}
+          turns={chart.banners}
+          visuals={engineRef.current.visuals}
+          targetMap={engineRef.current.targetMap}
+          totalBeats={chart.totalBeats}
+          pxPerBeat={pxPerBeat}
+          judgeLineX={judgeLineX}
+          showGuide={chart.ear ? chart.ear===1 : settings.showGuide}
+          isHoldingInput={isPressed}
+          popup={boss && popup?.grade === 'info' ? null : popup}
+          isMobileLayout={isMobileLayout}
+          renderTick={renderTick}
+        />}
+      </div>
+
+      {fight && <TurnGuide state={fight} />}
+
+      {/* 下部：Three.js 3D和太鼓ステージ（バチ・提灯・衝撃波・火花） */}
+      <TaikoStage3D
+        fight={fight}
+        pet={pet}
+        peak={engineRef.current.maxCombo}
+        comboCutin={bossPhase === 'rhythm' ? comboCutin : null}
+        ref={taiko3DRef}
+        onPressDown={handlePressDown}
+        onPressUp={handlePressUp}
+        isMobileLayout={isMobileLayout}
+        isListenTurn={activeBanner?.type === 'listen' && !isCountingIn}
+        onIntroEnd={intro ? endIntro : undefined}
+        inputDisabled={intro || pauseView !== 'playing' || bossPhase === 'quiz' || bossPhase === 'finisher_firing'}
+        finisherCharging={bossPhase === 'finisher_ready'}
+      />
+
+      {pauseView !== 'playing' && (
+        <PauseOverlay
+          view={pauseView}
+          onResume={() => void pauseRef.current?.resume(engineRef.current.secPerBeat * 1000)}
+          onQuit={() => {
+            // 先に演奏を片づけ、画面が切りかわる音を止めないようにする
+            stopPlaybackRef.current();
+            onBack();
+          }}
+        />
+      )}
+
+      {boss && bossPhase === 'quiz' && quizQuestions.length > 0 && (
+        <BossQuizOverlay
+          guardian={boss}
+          questions={quizQuestions}
+          isMobileLayout={isMobileLayout}
+          onComplete={handleQuizComplete}
+        />
+      )}
+    </div>
+  );
+};

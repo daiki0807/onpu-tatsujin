@@ -1,0 +1,81 @@
+.guardian-list{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(7px,1.1vw,12px);
+ margin:15px 0 19px;
+}
+.adventure main .guardian-list button{
+ display:block;overflow:hidden;padding:0;min-width:0;
+ font-size:clamp(12px,1.6vw,16px);background:#10625d;
+ border:2px solid #75432b;box-shadow:0 4px #543022;
+}
+.adventure main .guardian-list .locked{background:#354361;border-color:#37415c;box-shadow:0 4px #202942}
+.adventure main .guardian-list [aria-pressed=true]{
+ background:#a82b17;border-color:#962015;outline:3px solid #ffb419;box-shadow:0 5px #8c3918;
+}
+.adventure main .guardian-list button:focus-visible{outline:3px solid #1670ee;outline-offset:2px}
+.guardian-art{
+ display:grid;place-items:center;width:100%;aspect-ratio:512/450;background:#fdf5e8;
+}
+.guardian-art > span{background:url('../assets/boss-lineup.png') no-repeat}
+.guardian-name{
+ display:flex;align-items:center;justify-content:center;gap:.22em;min-height:2.2em;
+ border-top:2px solid #ffcf76;color:#fff;white-space:nowrap;
+}
+.guardian-list .locked .guardian-name{border-color:#adbcd5}
+.guardian-list [aria-pressed=true] .guardian-name{border-color:#ffcf76}
+@media(hover:hover){.adventure main .guardian-list button:hover{transform:translateY(-2px)}}
+@media(max-width:360px){.adventure main .guardian-list button{font-size:11px}}
+.adventure main .boss-entry.training{background:#16547c}
+@media(max-width:760px){.guardian-list{grid-template-columns:repeat(3,1fr)}}
+.guardian-sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+[data-guardian]:not([data-guardian=dondon]) .torii{display:none}
+[data-guardian=nobiru] .matsuri{background:linear-gradient(#38194b,#f7743a 55%,#632437)}
+[data-guardian=tatamaru] .matsuri{background:linear-gradient(#103c55,#158475 53%,#092938)}
+[data-guardian=takoking] .matsuri{background:linear-gradient(#373061,#ff9f76 48%,#0779bb)}
+[data-guardian=goro] .matsuri{background:linear-gradient(#1b193a,#8757ac 45%,#ffc073)}
+[data-guardian=ryuga] .matsuri{background:radial-gradient(ellipse at 60% 30%,#f99f50,#4157a0 46%,#211546)}
+[data-guardian=ryuga] .guard:before,[data-guardian=ryuga] .guard:after,
+[data-guardian]:not([data-guardian=dondon]) .guard:before,[data-guardian]:not([data-guardian=dondon]) .guard:after{display:none}
+.skill-hit{position:absolute;right:5%;bottom:10%;font-size:min(4cqh,3.4vw);color:#fff6ac;
+ text-shadow:0 2px 4px #431429,0 0 9px #621908;animation:praise .95s both}
+.tidal{position:absolute;inset:48% -5% -20%;border-radius:60% 35% 0 0;
+ background:linear-gradient(#d8ffff,#1bdbffba 7%,#005eff4a 38%,transparent);
+ box-shadow:0 -9px 18px #74dffc;animation:wave-rise linear both;mask-image:linear-gradient(90deg,black 22%,transparent 40%,transparent 63%,black)}
+@keyframes wave-rise{0%,100%{translate:0 75%}45%,72%{translate:0 -8%}}
+.spell,.shuriken,.bolt,.dragon-fire i{position:absolute;left:72%;top:31%;animation:cast both ease-in}
+.spell,.dragon-fire i,.enemy-nobiru{width:13cqh;aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(white 10%,#ffef75 34%,#ff6611 70%);box-shadow:0 0 15px #fff094,0 0 45px #ff5219}
+@keyframes cast{0%{scale:.2}78%{scale:1.17;opacity:1;translate:-8cqw 0}100%{scale:1.4;opacity:0;translate:-15cqw 5cqh}}
+.shuriken,.enemy-tatamaru{width:11cqh;aspect-ratio:1;background:linear-gradient(60deg,#53689c,white,#7aeed9);
+ clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);animation-name:spin-cut}
+@keyframes spin-cut{0%{rotate:0deg}85%{translate:-10cqw 0;opacity:1}100%{rotate:540deg;opacity:0;translate:-14cqw 0}}
+.bolt,.enemy-goro{width:min(16cqw,24cqh);top:1%;filter:drop-shadow(0 0 8px #ffd321);animation-name:thunder}
+@keyframes thunder{0%{scale:.3;opacity:.3}75%{scale:1;opacity:1;translate:-6cqw 3cqh}100%{translate:-12cqw 15cqh;opacity:0}}
+.dragon-fire i,.enemy-ryuga,[data-guardian=ryuga] .spell,[data-guardian=takoking] .spell{
+ background:radial-gradient(white,#60fbff,#185bfc);box-shadow:0 0 16px cyan}
+.dragon-fire i{width:6cqh;border-radius:0 70% 50% 70%;animation:dragon-shot .39s both}
+@keyframes dragon-shot{from{translate:6cqw 0;opacity:0}30%{opacity:1}to{translate:-11cqw 10cqh;opacity:0}}
+@container (aspect-ratio < 1.45){
+ .skill-hit{bottom:48%;right:4%}
+ .spell,.bolt,.dragon-fire i,.shuriken{left:61%;top:24%;max-width:16cqw}
+ .tidal{top:28%}
+}
+@media(max-width:600px){
+ .adventure main h2 .journey-count{display:block;font-size:15px;line-height:1.6}
+}
+
+.guardian-art.fox-art {
+ background:url('../assets/tsukikage.png') center/contain no-repeat, radial-gradient(circle,#fffac5 26%,#ffca6b 49%,#812555 50%,#281550 71%);
+}
+.adventure main .guardian-list .final-boss {
+ grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:3%;
+ background:linear-gradient(110deg,#220b46,#741956,#310c53);
+ color:white;border-color:#ffc764;
+}
+.final-boss .fox-art{width:clamp(75px,20vw,120px)}
+.final-boss.locked .fox-art{filter:brightness(.56) saturate(.6)}
+.final-boss .guardian-name{border:none}
+.final-caption{display:grid;gap:.25em;font-size:.9em}
+.final-caption b{color:#ffde78;font-size:1.28em}
+[data-guardian=tsukikage] .matsuri{background:radial-gradient(ellipse at 57% 40%,#ffba68,#86285d 35%,#221044 76%)}
+.boss-aura[data-model=tsukikage]{background:radial-gradient(transparent 28%,#ff50bb99 46%,#ffe77baa 58%,transparent 70%)}
+[data-guardian=tsukikage][data-intro] .taiko-3d-stage{--ink:#331053;--flare:#ffce64}
