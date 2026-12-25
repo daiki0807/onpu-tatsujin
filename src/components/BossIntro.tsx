@@ -3,9 +3,11 @@ import type { Guardian } from '../game/guardians';
 import { PATIENCE_MS, STAMP, entrances, markSeen, type playRange } from '../game/entrance';
 import { soundEngine } from '../audio/SoundEngine';
 import { BossPortrait } from './Adventure';
+import { R } from './RubyText';
 import '../styles/intro.css';
 
 const titles: Record<string,string> = {
+  kaguraou:'神級　獅子神',
   dondon:'はらだいこの 赤おに', nobiru:'ゆらめく 火の玉', tatamaru:'ぶんしんの にんじゃ',
   tsukikage:'ラスボス　九尾のきつね', takoking:'大なみの 王さま', goro:'かみなりの つかい手', ryuga:'青い ほのおの りゅう',
 };
@@ -59,7 +61,7 @@ export function BossIntro({guardian,ready,failed,clock,range,onEnd}:Props) {
     {mode==='wait' ? <p className="intro-wait">よみこみ中…</p> : <>
       <div className="intro-lines" aria-hidden="true"/>
       <div className="intro-title" role="img" aria-label={titles[model]+' '+name}>
-        <span>{titles[model]}</span>
+        <span>{guardian.secretBoss?<><R k="神級" r="しんきゅう"/>　<R k="獅子神" r="ししがみ"/></>:titles[model]}</span>
         <strong>{letters.map((c,i)=><b key={i} style={{'--i':i} as CSSProperties}>{c}</b>)}</strong>
         <i aria-hidden="true"/>
       </div>

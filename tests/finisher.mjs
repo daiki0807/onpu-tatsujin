@@ -1,3 +1,4 @@
+import './helpers/pngBitmap.mjs';
 // node tests/finisher.mjs
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -41,7 +42,8 @@ try {
     for (const part of ['EyeL','BrowL','Mouth',...(model==='nobiru'?[]:['EyeR','BrowR'])]) {
       assert.equal(face.getObjectByName(part)?.parent,face,model+' '+part);
     }
-    GLTFLoader.prototype.load=(_,done)=>done(asset);
+    const drum=model==='kaguraou'?await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(new URL('../public/stage-kaguraou.glb',import.meta.url))).buffer,''):null;
+    GLTFLoader.prototype.load=(url,done)=>done(url.includes('/stage-')?drum:asset);
     const camera=new PerspectiveCamera(42,2,.1,100);
     const surroundings=new Texture();
     const boss=addGuardian(camera,model,surroundings,()=>assert.fail(model));
@@ -52,7 +54,14 @@ try {
       if(!obj.isInstancedMesh) assert.equal(obj.material.envMap,surroundings,model+' skin');
       for(const a of Object.values(obj.geometry.attributes)) sent.add((a.data??a).array);
     });
-    assert.ok(sent.size,model+' has no skin values');
+    if(model==='kaguraou'){
+      const material=new Set();
+      asset.scene.traverse(o=>{if(o.isMesh)material.add(o.material);});
+      assert(material.size>=20);
+      const textures=[...material].filter(m=>m.map && m.normalMap);assert(textures.length===14);
+      assert(textures.every(m=>m.map.image.width===384 && m.normalMap.image.height===384),'V2 original skin resolution');
+      assert.ok(boss.actor.drum.getObjectByName('Drum'));
+    }else assert.ok(sent.size,model+' has no skin values');
     assert.ok([...sent].reduce((n,a)=>n+a.byteLength,0)<=bytes.length,model+' uploads vertices more than once');
     // 毛並みは毛のあるボスの本体だけに付き、画質の段階を下げると層が減る
     const coats=[];
@@ -96,7 +105,7 @@ try {
     try {
       let now=1000;
       performance.now=()=>now;
-      const pose=()=>boss.pose(4,undefined,1000,false,false);
+      const pose=()=>boss.pose(4.62,undefined,1000,false,false);
       pose();
       assert.ok([...colors].some(([mat,c])=>mat.emissive.r>c.r),model+' flash');
       now+=60;
@@ -134,7 +143,7 @@ try {
     for(const {leg,angles} of legs) assert.ok(angles.size>10,leg.name+' motion');
     assert.ok(blink,model+' blink');
     // 変身して大きくなっても、腕・角・雷太鼓が画面の右と上からはみ出さない
-    if(['dondon','nobiru','goro'].includes(model)) for(const aspect of [.75,1,1.3,1.44,1.78,2.2]){
+    if(['dondon','nobiru','goro','kaguraou'].includes(model)) for(const aspect of [.75,1,1.3,1.44,1.78,2.2]){
       camera.aspect=aspect; camera.updateProjectionMatrix();
       const point=new Vector3(); let right=0,top=0;
       for(let i=0;i<220;i++){
@@ -142,7 +151,7 @@ try {
         if(i<50) continue; // 変身が終わるまで待つ
         camera.updateMatrixWorld(true);
         asset.scene.traverse(o=>{
-          if(!o.isMesh || o.isInstancedMesh || !o.geometry.attributes._skin) return;
+          if(!o.isMesh || o.isInstancedMesh || (model!=='kaguraou' && !o.geometry.attributes._skin)) return;
           const at=o.geometry.attributes.position;
           for(let j=0;j<at.count;j+=37){
             point.fromBufferAttribute(at,j).applyMatrix4(o.matrixWorld).project(camera);

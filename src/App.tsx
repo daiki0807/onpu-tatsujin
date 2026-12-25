@@ -303,6 +303,13 @@ export const App: React.FC = () => {
     else navigate({ name: returnTo === 'adventure' ? 'adventure' : 'select' }, 'cancel');
   };
 
+  function startChart(chart:StageChart,returnTo:Destination='select') {
+    const boss=guardianOf(chart);
+    if(boss && (returnTo!=='adventure' || !canBattle(boss.index,progress))) return;
+    if(boss) soundEngine.playBossBattleStart();
+    navigate({name:'game',chart,returnTo}, boss?'silent':'decide');
+  }
+
   const handleAdventureTab = useCallback((nextTab: Tab) => {
     soundEngine.playUiSelect();
     setTab(nextTab);
@@ -316,12 +323,7 @@ export const App: React.FC = () => {
       }`}
     >
       {screen.name === 'adventure' && <Adventure p={progress} save={setProgress} failed={failed}
-        tab={tab} go={handleAdventureTab} play={chart=>{
-          const isBoss = guardianOf(chart);
-          if (isBoss && !canBattle(isBoss.index,progress)) return;
-          if (isBoss) soundEngine.playBossBattleStart();
-          navigate({name:'game',chart,returnTo:'adventure'}, isBoss ? 'silent' : 'decide');
-        }}
+        tab={tab} go={handleAdventureTab} play={chart=>startChart(chart,'adventure')}
         back={()=>navigate({name:'title'}, 'cancel')} furigana={settings.furigana} toggle={toggleFurigana}/>}
       {screen.name === 'title' && (
         <TitleScreen
@@ -403,10 +405,8 @@ export const App: React.FC = () => {
           result={screen.data}
           furigana={settings.furigana}
           onToggleFurigana={toggleFurigana}
-          onPlay={(chart) => navigate({ name: "game", chart, returnTo: screen.returnTo }, 'decide')}
-          onRetry={() =>
-            navigate({ name: 'game', chart: screen.data.chart, returnTo: screen.returnTo }, 'decide')
-          }
+          onPlay={chart=>startChart(chart,screen.returnTo)}
+          onRetry={()=>startChart(screen.data.chart,screen.returnTo)}
           onBackToSelect={() => leaveGame(screen.returnTo)}
           onOpenEncyclopediaKind={(kind) =>
             navigate({

@@ -77,6 +77,7 @@ const colors: Record<string,number[]>={
   tatamaru:[0x32e39b,0xbcff60,0x60ffff],
   takoking:[0x2296ff,0x42edff,0xdefbff],
   goro:[0xffde35,0xb16aff,0xfff990],
+  kaguraou:[0xffcf61,0xff5b42,0x66e1bd,0xffedcb],
   tsukikage:[0xffc442,0xff3278,0xb67aff,0xfff5ce],
   ryuga:[0x51d5ff,0xff4f92,0xffd85b,0x8d72ff,0x58ffc1],
 };
@@ -146,7 +147,7 @@ export function makeFinisherFx(camera:THREE.PerspectiveCamera,model:string) {
     const action=CATALOG_BY_KIND[block.kind].action;
     const guard=action==='rest';
     const split=model==='tatamaru' && block.kind==='eighth_pair';
-    const volley=(model==='ryuga'||model==='tsukikage') && block.kind==='sixteenth_quad';
+    const volley=(model==='ryuga'||model==='tsukikage'||model==='kaguraou') && block.kind==='sixteenth_quad';
     if (block.isTeacher || !(guard || split || volley || action==='hold')) return;
     const phase=(beat-block.startBeat)/block.durationBeats;
     if (phase<0 || phase>=1) return;
@@ -297,6 +298,10 @@ export function makeFinisherFx(camera:THREE.PerspectiveCamera,model:string) {
           angle=Math.sin(theta+u*5)*.5;
         } else if(model==='nobiru') {
           id=HALO;w=h=.32;
+        } else if(model==='kaguraou') {
+          const ray=(i%12)*Math.PI/6;
+          dx=Math.cos(ray)*d; dy=Math.sin(ray)*d*.92-.22*u*u;
+          w=.31;h=.065;angle=ray;
         } else if(model==='goro') {
           w=.51;h=.045;
         } else if(id===SPARK) w=h=.22;

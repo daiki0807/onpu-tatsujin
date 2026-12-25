@@ -16,6 +16,7 @@ The remaining six finishers use original procedural effects in the same 44.1 kHz
 | `goro_finisher.wav` | ゴロウ「いなずま返し」(revised lightning, v2) | 3.38 s |
 | `ryuga_finisher.wav` | リュウガ「でんせつの大合奏」 | 2.46 s |
 | `tsukikage_finisher.wav` | ツキカゲ「満月の大花火」 | 2.44 s |
+| `kaguraou_finisher.wav` | カグラオウ「天地鳴動」 (original procedural drum/ground rumble, -7 dBFS) | 3.10 s |
 
 # CC0 Sound Effects
 

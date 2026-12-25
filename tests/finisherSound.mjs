@@ -9,7 +9,7 @@ const {outputFiles}=await build({stdin:{contents:`
 `,resolveDir:process.cwd()},bundle:true,format:'esm',write:false});
 const {soundEngine,sfxBank,IMPACT_MS}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 
-const durations={dondon:1.72,nobiru:1.72,tatamaru:1.96,takoking:2.42,goro:3.38,ryuga:2.46,tsukikage:2.44};
+const durations={dondon:1.72,nobiru:1.72,tatamaru:1.96,takoking:2.42,goro:3.38,ryuga:2.46,tsukikage:2.44,kaguraou:3.10};
 for(const [model,duration] of Object.entries(durations)){
   const wav=readFileSync(new URL(`../public/sfx/${model}_finisher.wav`,import.meta.url));
   assert.equal(wav.toString('ascii',0,4),'RIFF');
@@ -49,6 +49,7 @@ const existing={
   takoking:['swish','wave','boom'],
   goro:['sword_draw','thunder','parry','boom'],
   tsukikage:['spell','gong','firework'],
+  kaguraou:['roar','gong','boom'],
   ryuga:['roar','sword_draw','gong','firework','boom'],
 };
 function fire(model,loaded){
@@ -107,4 +108,4 @@ assert.equal(soundEngine.finisherPlaying,true,'stale completion cannot interrupt
 assert.deepEqual(mix,[0]);assert.equal(stale,0);
 const clear=soundEngine.afterFinisher(()=>stale++);clear();next.onend();assert.equal(stale,0);
 soundEngine.afterFinisher(()=>++stale);assert.equal(stale,1,'normal results do not wait');
-console.log('All seven finishers: isolated dry WAV, no duplicate/overlays, end/cancel and legacy fallback OK');
+console.log('All eight finishers: isolated dry WAV, no duplicate/overlays, end/cancel and legacy fallback OK');

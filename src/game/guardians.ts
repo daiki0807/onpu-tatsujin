@@ -27,6 +27,13 @@ function chart(id:string, title:string, icon:StageChart['icon'], bpm:number, bar
     titleSegments:[{text:title}], ...buildCallAndResponse(rounds,formAfter)};
 }
 
+const kaguraouChart:StageChart = {...chart('kaguraou','獅子神の大舞台','kaguraou',116,[
+      'ESreS','LeSE','SHS','SerSE','ESSR',
+      'SreSS','SLeS','reSSS','ESSE','SSSS',
+    ],5), difficulty:'high' as const, themeColor:'#cf9639',
+      titleSegments:[{text:'獅子神',ruby:'ししがみ'},{text:'の'},{text:'大舞台',ruby:'おおぶたい'}],
+      subtitleSegments:[{text:'神級',ruby:'しんきゅう'},{text:'　れんだ・ながおし・うらはく'}]};
+
 const definitions = [
   {name:'ドンドン',hearts:5,skill:'「うん」で バリア',attack:'まめまき',finish:'おまつり花火',
     chart:dondonChart, focus:'quarter_rest'},
@@ -42,12 +49,16 @@ const definitions = [
     chart:chart('ryuga','でんせつの太鼓','dragon',80,['QEQR','HQR','QreQR','SQSR','SESQ','SSQR'],4),focus:'sixteenth_quad'},
   {name:'ツキカゲ',hearts:2,skill:'「タカタカ」を ４つそろえる',attack:'九尾の月あらし',finish:'満月の大花火',
     chart:chart('tsukikage','月夜の大決戦','tsukikage',104,['ESQR','HreS','LeSE','SPE','SreSE','ESLe','SSER','SSSS'],4),focus:'sixteenth_quad'},
+  {name:'カグラオウ',hearts:2,skill:'「タカタカ」を ４つそろえる',attack:'獅子のあらし',finish:'天地鳴動',
+    chart:kaguraouChart,
+    focus:'sixteenth_quad'},
 ] as const;
 
 export const guardians=definitions.map((item,index)=>{
   const total=item.chart.blocks.reduce((n,b)=>n+(b.isTeacher?0:b.kind==='sixteenth_quad'?4:b.kind==='eighth_pair'?2:1),0);
   const finalBoss=item.chart.id==='boss-tsukikage';
-  return {...item,index,total,finalBoss,goal:Math.ceil(total*(finalBoss ? .95 : .65)), model:item.chart.id.slice(5), formBeat:item.chart.formBeat!};
+  const secretBoss=item.chart.id==='boss-kaguraou';
+  return {...item,index,total,finalBoss,secretBoss,goal:Math.ceil(total*(secretBoss ? .98 : finalBoss ? .95 : .65)), model:item.chart.id.slice(5), formBeat:item.chart.formBeat!};
 });
 export type Guardian=typeof guardians[number];
 export function guardianOf(chart:StageChart) {
@@ -94,6 +105,7 @@ export function formOf(g:Guardian, beat:number) {
 
 /** 自分のばんに出すボスの技の名前。リュウガは2ラウンドごとに ねむり→いかり→黄金（第二形態）。 */
 export function attackName(g:Guardian, beat:number):string {
+  if(g.secretBoss && beat<g.formBeat) return '獅子の足ぶみ';
   if(g.finalBoss && beat<g.formBeat) return '三日月のきつね火';
   if(g.model!=='ryuga') return g.attack;
   return ['ねむりの龍','いかりの龍','黄金の龍'][Math.min(2,Math.floor((formOf(g,beat).round-1)/2))];
@@ -106,11 +118,12 @@ export function bossRules(g:Guardian):string[] {
 
 export function canBattle(i:number,p:{bossWins:number;cleared:number}) {
   const g=guardians[i];
-  return !!g && i<=p.bossWins && (g.finalBoss || i===0 || p.cleared>i);
+  return !!g && Number.isInteger(p.bossWins) && p.bossWins<=guardians.length && i<=p.bossWins
+    && (g.finalBoss || g.secretBoss || i===0 || p.cleared>i);
 }
 
 /** 選択時の先読みと対決で、更新後の同じモデルを参照する。 */
 export function guardianModelUrl(model: string) {
-  const version = { ryuga:'5818091', tatamaru:'20261223', dondon:'20261223', nobiru:'20261223', goro:'20261223', tsukikage:'20261223' }[model];
+  const version = { kaguraou:'v2', ryuga:'5818091', tatamaru:'20261223', dondon:'20261223', nobiru:'20261223', goro:'20261223', tsukikage:'20261223' }[model];
   return new URL(model + '.glb' + (version ? '?v=' + version : ''), document.baseURI).href;
 }

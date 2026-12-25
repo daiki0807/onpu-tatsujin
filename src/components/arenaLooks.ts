@@ -269,6 +269,23 @@ export const arenas: Record<string, Look> = {
     },
   },
 
+  // 朝日に浮かぶ神楽殿。輪郭に金色の光、青緑の山に朱塗りの楼。
+  kaguraou: {
+    air:['#eca466','#c28b63','#396264','#102d39'],veil:['#54726c','#ffd79c'],
+    disc:{face:'#fff1c9',shade:'#ffdb9f',glow:'#f9ae5e',size:.117,x:-.49,y:.19},
+    light:{base:'#487067',key:'#9a7961',top:'#59818a',edge:'#ffce84'},rim:0xffc885,
+    floor:{kind:'plank',a:'#39252a',b:'#623b32',seam:'#231b22',gloss:.16,radius:22,ring:'#cc9a52',mirror:.66},
+    sea:{kind:'cloud',deep:'#153d49',mid:'#517674',lit:'#f9c793'},
+    mist:['#476567','#ffd8a4',.48],motes:{color:'#ffe09c',count:26,size:.065,path:'rise'},
+    rail:[0x923c32,0xd3a351],lamps:{kind:'toro',light:'#bb8348',stone:[0x413f41,0x746354],reach:.22,at:[[-9,-19],[10,-21],[-5,-29],[5,-29]]},
+    from:'ryuga',parts:['Peaks','Temple'],
+    build({parts,put,row,movable}){
+      row(parts.Peaks,[put(2,FLOOR-3.9,-42,[1.6,.94,1.2])],{far:true});
+      const whole=[new THREE.Matrix4()];
+      for(const mesh of row(parts.Temple,whole,{mirror:true,face:'tiled'}))
+        movable.push({mesh,local:whole,base:c=>c?put(-3.6,FLOOR,-35,.95,.22):put(-12.9,FLOOR-.5,-30,1.25,.28)});
+    },
+  },
   // 月夜の大決戦：巨大な月へ続く千本鳥居と、紫のきつね火
   tsukikage: {
     air: ['#f07a8c', '#b03c80', '#541c6c', '#180838'], stars: true,

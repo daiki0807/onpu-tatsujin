@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from '../game/motion';
 import { ResultFireworks } from './ResultFireworks';
 import { GameIcon } from './GameIcon';
-import { guardianOf } from '../game/guardians';
+import { guardianOf, guardians } from '../game/guardians';
 import React, { useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../audio/SoundEngine';
 import { CATALOG_BY_KIND } from '../data/noteCatalog';
@@ -33,6 +33,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 }) => {
   const boss=result.fight;
   const guardian=guardianOf(result.chart);
+  const secret=guardians.find(g=>g.secretBoss);
+  const opensSecret=adventure && !!boss?.won && !!guardian?.finalBoss && !!result.reward?.bossCleared && !!secret;
   const accuracy = result.maxScore > 0 ? result.score / result.maxScore : 1;
   const highRank = boss ? boss.won : accuracy >= 0.65;
 
@@ -173,7 +175,15 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             {result.reward.up && <div className="level-message">
               <b>Lv.{level} に レベルアップ！</b> {['','','さくらの かざり','きつねのお面と ミニ太鼓','金のかざりつき はっぴ','金のおうぎ'][level]}が ふえたよ！
             </div>}
-            {result.reward.bossCleared && <div>{guardian?.finalBoss?<>全７体クリア！ きみは おんぷの達人！<br/>黄金の王冠と 伝説のはっぴを ゲット！<br/>「きせかえ」で つけてみよう！</>:guardian?.index===5?'ラスボス「ツキカゲ」に 挑戦できるよ！':'マップで つぎのボスを たしかめよう！'}</div>}
+            {result.reward.bossCleared && <div>{guardian?.secretBoss?<><R k="神級" r="しんきゅう"/>クリア！　<R k="獅子神" r="ししがみ"/>にも 勝ったよ！</>:guardian?.finalBoss?<>本編のボス７体をクリア！<br/>黄金の王冠と 伝説のはっぴを ゲット！<br/>「きせかえ」で つけてみよう！</>:guardian?.index===5?'ラスボス「ツキカゲ」に 挑戦できるよ！':'マップで つぎのボスを たしかめよう！'}</div>}
+            {opensSecret && secret && <section className="secret-invite" aria-label="裏ボス解放">
+              <GameIcon name="kaguraou"/>
+              <div><small><R k="裏" r="うら"/>ボス<R k="解放" r="かいほう"/>　／　<R k="神級" r="しんきゅう"/></small>
+                <strong><R k="獅子神" r="ししがみ"/>カグラオウが あらわれた！</strong>
+                <span>つぎの相手は 激ムズよりも 手ごわいよ。</span>
+                <button onClick={()=>onPlay(secret.chart)}>カグラオウに いどむ <GameIcon name="play"/></button>
+              </div>
+            </section>}
             {result.reward.completed.map(m=><div key={m}><GameIcon name="check"/> {m}！</div>)}
             {result.chart.stage!==undefined && <div>{Math.floor(accuracy*100)}％　{accuracy>=.65 ?
               (result.reward.cleared ? result.chart.stage===5?'れんしゅう 全クリア！':'つぎの場所がひらいたよ！':'クリア！') : '65％で クリア！'}</div>}

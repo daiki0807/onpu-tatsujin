@@ -1256,7 +1256,7 @@ class SoundEngine {
   }
 
   /**
-   * とどめの必殺技発動音：発射音（0秒）＋着弾爆発（IMPACT_MS後）の2段構成・全7ボス個別化
+   * とどめの必殺技発動音：発射音（0秒）＋着弾爆発（IMPACT_MS後）の2段構成・全8ボス個別化
    */
   public playBossFinisher(model?: string): void {
     this.cue((ctx, t) => {
@@ -1318,6 +1318,11 @@ class SoundEngine {
           this.playSfx('thunder', { volume: 1.0, rate: 1.0, atTime: impact - 0.04, maxDuration: 1.85 }, 0.36);
           this.playSfx('parry', { volume: 0.55, rate: 1.5, atTime: impact }, 0.28);
           this.playSfx('boom', { volume: 0.82, rate: 0.95, atTime: impact }, 0.3);
+          break;
+        case 'kaguraou':
+          this.playSfx('roar', { volume:.65,rate:.72,atTime:t },.3);
+          this.playSfx('gong', { volume:.9,rate:.77,atTime:impact },.44);
+          this.playSfx('boom', { volume:.9,rate:.82,atTime:impact },.34);
           break;
         case 'tsukikage':
           this.playSfx('spell', { volume:.8,rate:1.3,atTime:t },.3);

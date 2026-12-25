@@ -67,7 +67,11 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
   const rest:{o:THREE.Object3D;p:THREE.Vector3;r:THREE.Euler;s:THREE.Vector3;v:boolean}[]=[];
   const aspectFix={value:1};
 
-  new GLTFLoader().load(new URL('stage-'+model+'.glb',document.baseURI).href,({scene:loaded})=>{
+  if(model==='kaguraou'){
+    stageDone=true;
+    scene.environment=actor.environment ?? null;
+    scene.environmentIntensity=.71;
+  }else new GLTFLoader().load(new URL('stage-'+model+'.glb',document.baseURI).href,({scene:loaded})=>{
     loaded.traverse(o=>{
       if(!(o instanceof THREE.Mesh)) return;
       for(const m of [o.material].flat()) m.dispose();
@@ -140,6 +144,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
     // 関節の元の姿を覚えておき、毎コマそこから動かす（演奏に戻るときも元に戻す）
     actor.root.traverse(o=>{ if(o!==actor.root) rest.push({o,p:o.position.clone(),r:o.rotation.clone(),s:o.scale.clone(),v:o.visible}); });
     scene.add(actor.root);
+    if(actor.drum){scene.add(actor.drum); actor.drum.visible=true; actor.drum.position.set(0,0,0); actor.drum.rotation.set(0,0,0); actor.drum.scale.setScalar(1);}
     reset();
     act=acts[model](stage);
   }
@@ -199,6 +204,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
       if(!entered || !home) return;
       reset();
       home.add(actor.root);
+      if(actor.drum){home.add(actor.drum);actor.drum.visible=false;}
       home=null;
     },
     dispose() {

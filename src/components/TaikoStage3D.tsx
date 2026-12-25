@@ -631,7 +631,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
             const t = introRange.still || !introClock.current ? introRange.from
               : Math.min(introRange.to, (performance.now() - introClock.current) / 1000);
             // 登場シーンは補正なしの色で作ってある。赤い体がピンクに寄らないよう元のまま描く
-            renderer.toneMapping = THREE.NoToneMapping;
+            renderer.toneMapping = fight?.guardian.model === 'kaguraou' ? THREE.NeutralToneMapping : THREE.NoToneMapping;
             entrance.update(t, camera.aspect, introRange.still, renderer);
             entrance.render(renderer);
             prepareRenderer(renderer);

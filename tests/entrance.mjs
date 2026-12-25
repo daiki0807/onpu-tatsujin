@@ -1,3 +1,4 @@
+import './helpers/pngBitmap.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
@@ -72,8 +73,13 @@ for(const g of guardians){
   }
   // Blenderの部品
   const data=readFileSync(new URL('../public/stage-'+g.model+'.glb',import.meta.url));
-  assert(data.length<300*1024,g.name+' stage exceeds budget');
+  assert(data.length<(g.model==='kaguraou'?3.6*1024*1024:300*1024),g.name+' stage exceeds budget');
   const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'');
-  for(const n of needs[g.model]) assert(scene.getObjectByName(n)?.geometry?.attributes.color,g.name+' lacks '+n);
+  if(g.model==='kaguraou'){
+    const prop=scene.getObjectByName('Drum');assert(prop);
+    let pieces=0,mapped=0;
+    prop.traverse(o=>{if(o.isMesh){pieces++; assert(o.material.isMeshStandardMaterial); if(o.material.map && o.material.normalMap) mapped++;}});
+    assert(pieces>=8 && mapped>=7,'original textured lacquered drum + stand');
+  }else for(const n of needs[g.model]) assert(scene.getObjectByName(n)?.geometry?.attributes.color,g.name+' lacks '+n);
   console.log(g.name,e.length+'s','name@'+e.hit,data.length,'bytes');
 }

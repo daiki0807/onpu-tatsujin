@@ -48,6 +48,8 @@ function expression(head: THREE.Object3D, model: string) {
 export interface Actor {
   root: THREE.Group;
   parts: Record<string, THREE.Object3D>;
+  drum?: THREE.Group;
+  environment?: THREE.Texture;
   loaded(): boolean;
   express(blink: number, focus: number, surprise: number, shout: number): void;
 }
@@ -55,7 +57,7 @@ export interface Actor {
 /** 変身して大きくなっても、触手・尾・雷太鼓が画面端に収まる倍率 [縦長, 横長]。 */
 const FIT: Record<string, [number, number]> = {
   dondon: [.90, .92], nobiru: [.97, 1], takoking: [.82, .86],
-  goro: [.86, .86], ryuga: [.89, .94], tsukikage: [.82, .88],
+  goro: [.86, .86], ryuga: [.89, .94], tsukikage: [.82, .88], kaguraou: [.94, .98],
 };
 
 export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surroundings: THREE.Texture, failed: () => void) {
@@ -96,10 +98,39 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
     for (const skin of skins) skin.detail(tier);
   }
 
+  const textures=new Set<THREE.Texture>();
+  const collectMaps=(scene:THREE.Object3D)=>{
+    scene.traverse(o=>{
+      if(!(o instanceof THREE.Mesh)) return;
+      for(const m of [o.material].flat()) for(const v of Object.values(m))
+        if(v instanceof THREE.Texture && v!==surroundings) textures.add(v);
+    });
+  };
+  function disposeMaps(){
+    const bitmaps=new Set<ImageBitmap>();
+    for(const tx of textures){ tx.dispose(); if(typeof ImageBitmap!=='undefined' && tx.image instanceof ImageBitmap) bitmaps.add(tx.image); }
+    for(const bitmap of bitmaps) bitmap.close();
+    textures.clear();
+  }
+  const drum=model==='kaguraou' ? new THREE.Group() : undefined;
+  if(drum) {
+    camera.add(drum);
+    drum.visible=false;
+    new GLTFLoader().load(guardianModelUrl('stage-kaguraou'),({scene})=>{
+      collectMaps(scene);
+      if(closed){
+        scene.traverse(o=>{ if(o instanceof THREE.Mesh){o.geometry.dispose(); for(const m of [o.material].flat())m.dispose();} });
+        disposeMaps();return;
+      }
+      drum.add(scene);
+    }, undefined, ()=>{/* The lion can still demonstrate every beat without the prop. */});
+  }
   new GLTFLoader().load(
     guardianModelUrl(model),
     ({ scene }) => {
+      if(model==='kaguraou') collectMaps(scene);
       if (closed) {
+        disposeMaps();
         scene.traverse((o) => {
           if (o instanceof THREE.Mesh) {
             o.geometry.dispose();
@@ -185,7 +216,7 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
   let haloAngle = 0;
 
   const actor: Actor = {
-    root, parts,
+    root, parts, drum, environment:surroundings,
     loaded: () => Boolean(face),
     express: (blink, focus, surprise, shout) => animateFace?.(blink, focus, surprise, shout),
   };
@@ -195,6 +226,8 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
       closed = true;
       for (const skin of skins) skin.dispose();
       coat?.dispose();
+      disposeMaps();
+      eyeGlow.dispose();
     },
     detail,
     actor,
@@ -398,6 +431,26 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
               rTent.rotation.z = waveZ + .09*rHit;
               rTent.rotation.x = waveX;
             }
+          }
+          break;
+        }
+        case 'kaguraou': {
+          // 幅広の肩を動かし過ぎず、撥の打ち分けを左右の手から見せる。
+          root.rotation.y += .19 + .055*(rHit-lHit);
+          root.rotation.z -= .013*sway;
+          face.rotation.x += .09*wind-.065*castBlend;
+          face.rotation.y += .065*(rHit-lHit);
+          if(left && right){
+            const lift=.18*brace+.07*castBlend;
+            left.rotation.set(.64*lHit-.12*wind-lift,-.08*lHit,-.22*lHit+.05*sway+lift);
+            right.rotation.set(.65*rHit-.11*wind-lift,.08*rHit,.24*rHit+.045*sway-lift);
+          }
+          if(drum){
+            drum.visible=true;
+            drum.rotation.set(0, .45,0);
+            drum.scale.setScalar(k*.82);
+            // Authored drum origin is already 1.65 units right. Leave it just left/behind the guardian.
+            drum.position.set(a*(tall?.89:.976)-k*2.18,(tall?.04:-1.02),-4-k*.82);
           }
           break;
         }

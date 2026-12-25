@@ -4,7 +4,7 @@
  */
 const FINISHER_IDS = [
   'dondon_finisher', 'nobiru_finisher', 'tatamaru_finisher', 'takoking_finisher',
-  'goro_finisher', 'ryuga_finisher', 'tsukikage_finisher',
+  'goro_finisher', 'ryuga_finisher', 'tsukikage_finisher', 'kaguraou_finisher',
 ] as const;
 
 export function finisherSfxId(model?: string) {

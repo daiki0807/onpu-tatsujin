@@ -99,6 +99,18 @@ export const entrances:Record<string,Entrance>={
       {at:2.2,kind:'drum',pitch:1.15},{at:2.36,kind:'drum',pitch:.95},{at:2.52,kind:'drum',pitch:1.15},
       {at:2.75,kind:'thunder',power:.8},{at:2.75,kind:'roar',pitch:1.25,long:.9,power:.8},
     ]},
+  kaguraou:{length:4.6,hit:2.95,flashes:[2.95],
+    shakes:[{at:.87,amp:.055},{at:1.54,amp:.075},{at:2.95,amp:.14}],
+    shots:[
+      {t:0,p:[3.7,1.1,6.5],l:[1,1.6,-.3],f:39},
+      {t:.91,p:[2.45,1.5,6.0],l:[.6,1.8,-.15],f:38},
+      {t:1.65,p:[1.1,2.2,5.2],l:[0,2.45,.3],f:36},
+      {t:2.26,p:[.38,2.45,4.55],l:[0,2.65,.35],f:36},
+      ...finale(2.95,4.6,1.87,10.8),
+    ],
+    cues:[{at:.1,kind:'whoosh',power:.32,pitch:.75,long:.7},
+      {at:.87,kind:'drum',power:.72,pitch:.76},{at:1.54,kind:'drum',power:.96,pitch:.72},
+      {at:2.42,kind:'roar',power:.77,pitch:.77,long:.75},{at:2.95,kind:'boom',power:.82,pitch:.8}]},
   tsukikage:{length:4.6,hit:3,flashes:[1.5,3],
     shakes:[{at:1.5,amp:.12},{at:3,amp:.21}],
     shots:[

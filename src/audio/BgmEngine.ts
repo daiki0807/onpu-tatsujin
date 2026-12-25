@@ -946,7 +946,7 @@ export function startBossBattleBgm(
   banners?: MeasureBanner[],
   formBeat?: number
 ): () => void {
-  const theme = BOSS_THEMES[model] ?? BOSS_THEMES.dondon;
+  const theme = BOSS_THEMES[model === 'kaguraou' ? 'ryuga' : model] ?? BOSS_THEMES.dondon;
   const bus = ctx.createGain();
   bus.gain.setValueAtTime(0.9, ctx.currentTime);
   connectOutput(bus, theme.wetAmount);

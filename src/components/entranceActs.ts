@@ -20,6 +20,7 @@ export const skies:Record<string,Sky>={
   tatamaru:{colors:['#04202c','#0c4a50','#3f9a7c'],fog:0x0e4048,near:8,far:30,ground:0x1c5c40,rim:0xa8ffe0,flare:0x8cffc8},
   takoking:{colors:['#101a58','#2450a8','#58b4e0','#ffd8a0'],fog:0x3a78c0,near:13,far:46,ground:0x1c3c94,rim:0x9ce8ff,flare:0x7ce4ff},
   goro:{colors:['#0a0620','#241448','#54388c'],fog:0x2a1a52,near:11,far:42,ground:0x40306c,rim:0xffe89c,flare:0xffe45c},
+  kaguraou:{colors:['#0e2430','#1e4849','#b88756','#ffce89'],fog:0x596454,near:10,far:38,ground:0x665140,rim:0xffbd72,flare:0xffdb86},
   tsukikage:{colors:['#100735','#481766','#c44974'],stars:true,fog:0x762163,near:14,far:44,ground:0x743779,rim:0xffbf58,flare:0xff66bb},
   ryuga:{colors:['#0a2470','#1c62c0','#6cc0f0','#e4f6ff'],fog:0x4c94d8,near:15,far:62,ground:0x2c5ca8,rim:0xa0f4ff,flare:0x6cf4ff},
 };
@@ -388,4 +389,44 @@ const tsukikage:Act=({actor,fx,prop,light})=>{
   };
 };
 
-export const acts:Record<string,Act>={dondon,nobiru,tatamaru,takoking,goro,ryuga,tsukikage};
+const kaguraou:Act=({actor,scene,fx,light,own})=>{
+  const {root,parts}=actor,hit=entrances.kaguraou.hit;
+  const lacquer=new THREE.MeshStandardMaterial({color:0x812d24,metalness:.13,roughness:.39}),
+    gold=new THREE.MeshStandardMaterial({color:0xd39740,metalness:.68,roughness:.34}),
+    black=new THREE.MeshStandardMaterial({color:0x183438,metalness:.26,roughness:.44});
+  const disk=new THREE.CylinderGeometry(1,1,1,64), beam=new THREE.BoxGeometry(1,1,1);
+  own(lacquer,gold,black,disk,beam);
+  function shape(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number){
+    const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(w,h,d);scene.add(o);return o;
+  }
+  shape(disk,black,0,-.16,0,3.6,.31,2.6);
+  shape(disk,gold,0,-.19,0,3.63,.055,2.63);
+  shape(disk,lacquer,0,-.39,0,3.85,.17,2.82);
+  for(const x of [-5.3,5.3]){
+    shape(beam,lacquer,x,1.05,-6.1,.32,5,.34);
+    shape(beam,gold,x,3.1,-6.1,.39,.15,.4);
+  }
+  shape(beam,lacquer,0,3.44,-6.1,12.2,.35,.44);
+  shape(beam,black,0,3.71,-6.1,12.52,.2,.6);
+  shape(beam,gold,0,2.8,-6.1,11.14,.10,.24);
+  return t=>{
+    const a=hill(t,.51,.87,1.17),b=hill(t,1.22,1.54,1.88),kneel=1-S(t,.3,1.1),
+      brace=hill(t,2.05,2.58,hit+.16),age=t-hit;
+    root.position.set(0,.015,0);root.rotation.set(.015*kneel,.19*(1-S(t,.6,2.9))-.07,0);
+    parts.Face.rotation.set(.25*kneel-.12*brace+.04*(a+b),.16*(1-S(t,.8,2.2)),.032*(a-b));
+    parts.Left.rotation.set(.68*a-.24*brace,-.15*a,-.28*a+.3*brace);
+    parts.Right.rotation.set(.69*b-.21*brace,.15*b,.24*b-.31*brace);
+    actor.express(blink(t,1.92),.67+.29*brace,.04,max(a,b,brace));
+    light.level=.76+.24*S(t,.12,1.3);light.key=1.12;light.rim=1.35;
+    light.glow=1.5+3.1*max(a,b)+3.8*brace;light.glowColor.setHex(0xffc686);light.glowAt.set(-1,3.8,3.4);
+    for(const at of [.87,1.54,hit]){
+      const u=t-at;if(u>0 && u<.92)fx.sprite(0,.04,0,1+7*u,0xffce74,.64*(1-u/.92),{kind:RING,flat:true});
+    }
+    fx.burst(age,{n:34,seed:14,at:[0,1.65,-.55],speed:[2,4.8],gravity:3,life:1.35,size:[.14,.03],colors:[0xffbc4f,0xffeed0,0x6de7c0],kind:STAR});
+    for(let i=0;i<16;i++){
+      const u=(t*.14+noise(i))%1;
+      fx.sprite((noise(i+2)-.5)*7,.2+3*u,(noise(i+5)-.7)*3,.052,0xffdf9b,.58*sin(u*PI),{kind:STAR});
+    }
+  };
+};
+export const acts:Record<string,Act>={dondon,nobiru,tatamaru,takoking,goro,ryuga,tsukikage,kaguraou};

@@ -1,3 +1,4 @@
+import kaguraou from '../assets/icons/kaguraou.webp';
 import tsukikage from '../assets/tsukikage.png';
 import play from '../assets/icons/play.webp';
 import taiko from '../assets/icons/taiko.webp';
@@ -53,6 +54,7 @@ const icons = {
   castle,
   dragon,
   tsukikage,
+  kaguraou,
   star,
   fire,
   seed,

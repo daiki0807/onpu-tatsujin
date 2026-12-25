@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from '../game/motion';
 import { IslandMap } from './IslandMap';
 import { GameIcon } from './GameIcon';
+import { R } from './RubyText';
 import { guardians,canBattle,bossRules,guardianModelUrl } from '../game/guardians';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -25,6 +26,7 @@ const portraits: Record<string, [number,number,number,number]> = {
 };
 
 export function BossPortrait({model}:{model:string}) {
+  if(model==='kaguraou') return <span className="guardian-art lion-art" aria-hidden="true"/>;
   if(model==='tsukikage') return <span className="guardian-art fox-art" aria-hidden="true"/>;
   const [x,y,w,h]=portraits[model];
   const scale=Math.min(512/w,450/h);
@@ -38,6 +40,7 @@ export function BossPortrait({model}:{model:string}) {
 }
 
 function Journey({p,play}:{p:Progress;play:Play}) {
+  const roster=guardians.filter(b=>!b.secretBoss || canBattle(b.index,p));
   const next=guardians[p.bossWins];
   const [choice,select]=useState(Math.min(p.bossWins,guardians.length-1));
   const g=guardians[choice];
@@ -48,25 +51,32 @@ function Journey({p,play}:{p:Progress;play:Play}) {
   },[open,g.model]);
   const place=Math.min(p.cleared,stops.length-1);
   return <>
-    <h2 className="island-heading">おまつりの道　<small className="journey-count">れんしゅう {p.cleared}/6　ボス {p.bossWins}/{guardians.length}</small></h2>
+    <h2 className="island-heading">おまつりの道　<small className="journey-count">れんしゅう {p.cleared}/6　ボス {p.bossWins}/{roster.length}</small></h2>
     <p className="island-guide">島をタップして れんしゅう！　65％で つぎの島へ</p>
     <IslandMap p={p} play={i=>play(adventureChart(i))}/>
-    <h2 className="boss-roster">{!next?'全７体クリア！ おんぷの達人！':'ボスと たいけつ'}</h2>
+    <h2 className="boss-roster">{!next?'神級クリア！ おんぷの達人！':'ボスと たいけつ'}</h2>
     <div className="guardian-list">
-      {guardians.map((item,i)=><button key={item.model} aria-pressed={choice===i}
-        className={(item.finalBoss?'final-boss ':'')+(canBattle(i,p)?'available':'locked')} onClick={()=>{soundEngine.playUiSelect();select(i);}}>
-        <BossPortrait model={item.model}/>
-        {item.finalBoss && <span className="final-caption"><b>ラスボス　激ムズ</b>
-          {i<p.bossWins?'全７体クリア！':canBattle(i,p)?'月夜の大決戦':'６体に 勝つと 挑戦できるよ'}</span>}
-        <span className="guardian-name">
-          {item.name}
-          <GameIcon name={i<p.bossWins?'check':canBattle(i,p)?'taiko':'lock'}
-            label={i<p.bossWins?'クリアずみ':canBattle(i,p)?'たいけつできる':'まだ たいけつできません'}/>
-        </span>
-      </button>)}
+      {roster.map(item=>{
+        const i=item.index,available=canBattle(i,p),won=i<p.bossWins;
+        const status=<GameIcon name={won?'check':available?'taiko':'lock'}
+          label={won?'クリアずみ':available?'たいけつできる':'まだ たいけつできません'}/>;
+        return <button key={item.model} aria-pressed={choice===i}
+          className={(item.secretBoss?'secret-boss ':item.finalBoss?'final-boss ':'')+(available?'available':'locked')} onClick={()=>{soundEngine.playUiSelect();select(i);}}>
+          <BossPortrait model={item.model}/>
+          {item.secretBoss ? <span className="secret-caption">
+            <small><R k="裏" r="うら"/>ボス　／　<R k="神級" r="しんきゅう"/></small>
+            <b>{item.name} {status}</b>
+            <span>{won?'神級クリア！　また いどめるよ':<>激ムズをこえる <R k="獅子" r="しし"/>の神さま</>}</span>
+          </span> : <>
+            {item.finalBoss && <span className="final-caption"><b>ラスボス　激ムズ</b>
+              {won?'本編クリア！':available?'月夜の大決戦':'６体に 勝つと 挑戦できるよ'}</span>}
+            <span className="guardian-name">{item.name}{status}</span>
+          </>}
+        </button>;
+      })}
     </div>
     {open ? <button className="boss-entry" onClick={()=>play(g.chart)}>
-      <GameIcon name={choice===0?'oni':g.chart.icon}/> {g.finalBoss && '激ムズ '}{g.name}と たいけつ！　<GameIcon name="play"/>
+      <GameIcon name={choice===0?'oni':g.chart.icon}/> {g.secretBoss?'神級 ':g.finalBoss?'激ムズ ':''}{g.name}と たいけつ！　<GameIcon name="play"/>
       <small>{bossRules(g).map((line,k)=><span key={k}>{k>0 && <br/>}{line}</span>)}</small>
     </button> : next && choice>p.bossWins ?
       <button className="boss-entry" onClick={()=>select(p.bossWins)}>

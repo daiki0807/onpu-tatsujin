@@ -40,7 +40,8 @@ for(const [ornament,xp,expected] of [[1,30,1],[2,60,2],[3,120,3],[3,90,undefined
   globalThis.localStorage={getItem:()=>JSON.stringify({...old,ornament,xp})};
   assert.equal(loadProgress().ornament,expected);
 }
-const SECOND={ツキカゲ:[['sixteenth_quad','eighth_rest','eighth_single','sixteenth_quad','eighth_pair'],['eighth_pair','sixteenth_quad','dotted_quarter','eighth_single']],
+const SECOND={カグラオウ:[['sixteenth_quad','eighth_rest','eighth_single','sixteenth_quad','sixteenth_quad'],['sixteenth_quad','dotted_quarter','eighth_single','sixteenth_quad']],
+  ツキカゲ:[['sixteenth_quad','eighth_rest','eighth_single','sixteenth_quad','eighth_pair'],['eighth_pair','sixteenth_quad','dotted_quarter','eighth_single']],
   ドンドン:[['quarter_rest','quarter','quarter_rest','quarter'],['quarter','quarter_rest','quarter_rest','quarter']],
   ノビール:[['quarter','half','quarter'],['quarter_rest','half','quarter']],
   タタ丸:[['eighth_pair','eighth_pair','eighth_pair','eighth_pair'],['quarter_rest','eighth_pair','eighth_pair','quarter']],
@@ -51,14 +52,14 @@ const ALLOWED=[['quarter','quarter_rest'],['half'],['eighth_pair'],['half_rest',
   ['dotted_half','dotted_quarter','eighth_single'],['eighth_rest','sixteenth_quad']];
 const plain=buildCallAndResponse([[{kind:'quarter',startBeat:0,durationBeats:4,guideText:'タン'}]]);
 assert.equal(plain.totalBeats,12); assert.equal(plain.formBeat,undefined);
-const HEARTS={ドンドン:5,ノビール:3,タタ丸:3,タコキング:3,ゴロウ:3,リュウガ:4,ツキカゲ:2};
+const HEARTS={ドンドン:5,ノビール:3,タタ丸:3,タコキング:3,ゴロウ:3,リュウガ:4,ツキカゲ:2,カグラオウ:2};
 let p=fresh();
 for(const g of guardians){
   const i=g.index;
   {
-    const fb=g.index>=5?48:24;
+    const fb=g.secretBoss?60:g.index>=5?48:24;
     assert.equal(g.formBeat,fb,g.name+' formBeat'); assert.equal(g.chart.formBeat,fb);
-    assert.equal(g.chart.totalBeats,fb+(g.finalBoss?56:32));
+    assert.equal(g.chart.totalBeats,fb+(g.secretBoss?68:g.finalBoss?56:32));
     assert(!g.chart.blocks.some(b=>b.startBeat>=fb && b.startBeat<fb+8),'変身タイムは音符なし');
     assert(g.chart.banners.some(b=>b.type==='transform' && b.startBeat===fb && b.endBeat===fb+8));
     const bar=(s)=>g.chart.blocks.filter(b=>!b.isTeacher && b.startBeat>=s && b.startBeat<s+4).map(b=>b.kind);
@@ -77,12 +78,12 @@ for(const g of guardians){
     } else assert.equal(attackName(g,g.chart.totalBeats-1),g.attack);
   }
   const win=play(g.chart).result;
-  if(i>0 && !g.finalBoss){
+  if(i>0 && !g.finalBoss && !g.secretBoss){
     assert(!canBattle(i,p));
     assert.equal(award(p,win).next.bossWins,i);
     assert(!canBattle(i,{...p,bossWins:i-1,cleared:6}));
   }
-  while(!g.finalBoss && p.cleared<=i){
+  while(!g.finalBoss && !g.secretBoss && p.cleared<=i){
     const a=award(p,play(adventureChart(p.cleared)).result);
     assert(a.reward.cleared);
     p=a.next;
@@ -134,8 +135,9 @@ for(const g of guardians){
   assert.equal(award(p,win).next.bossWins,i+1);
   console.log(g.name,win.fight.hits,win.fight.skills);
 }
-assert.equal(p.bossWins,7);
-assert(!canBattle(7,p));
+assert.equal(p.bossWins,8);
+assert(p.kaguraouCleared===true);
+assert(!canBattle(8,p));
 const final=guardians[6];
 assert(final.finalBoss && final.chart.bpm>guardians[5].chart.bpm);
 assert.equal(final.goal,Math.ceil(final.total*.95));
@@ -146,6 +148,28 @@ for(let wins=0;wins<=7;wins++){
   assert.equal(canBattle(6,saved),wins>=6);
   if(wins<6) assert.equal(award(saved,play(final.chart).result).next.bossWins,wins);
 }
+const secret=guardians[7];
+assert(secret.secretBoss && !secret.finalBoss && secret.chart.bpm>final.chart.bpm);
+assert.equal(secret.chart.bpm,116);
+assert.equal(secret.chart.banners.filter(b=>b.type==='listen').length,10);
+assert.equal(secret.goal,Math.ceil(secret.total*.98));
+for (let wins=0;wins<=8;wins++) {
+  globalThis.localStorage={getItem:()=>JSON.stringify({...p,bossWins:wins})};
+  const saved=loadProgress();
+  assert.equal(saved.kaguraouCleared,wins===8?true:undefined);
+  assert.equal(canBattle(secret.index,saved),wins>=7);
+  const unearned=award(saved,{...play(secret.chart).result,chart:{...secret.chart,original:secret.chart}});
+  assert.equal(unearned.next.bossWins,wins,'練習やおさらいでは解放しない');
+  if(wins<7) assert.equal(award(saved,play(secret.chart).result).next.bossWins,wins);
+}
+globalThis.localStorage={getItem:()=>JSON.stringify({...p,bossWins:8,kaguraouCleared:undefined})};
+assert.equal(loadProgress().bossWins,0,'旧版で無効だった8勝はクリア扱いしない');
+const oldMoonWin={...fresh(),bossWins:7,cleared:6,crown:true,legendaryCoat:true};
+const kWin=award(oldMoonWin,play(secret.chart).result);
+assert(kWin.reward.bossCleared);
+assert.equal(kWin.next.crown,true);
+assert.equal(kWin.next.legendaryCoat,true);
+assert.equal(award(kWin.next,play(secret.chart).result).reward.bossCleared,false);
 const finalTargets=play(final.chart).targets;
 const last=finalTargets.filter(t=>!t.isTeacher && t.startBeat>=final.chart.totalBeats-4);
 assert.equal(last.length,16);
@@ -153,3 +177,9 @@ assert(last.every(t=>t.kind==='sixteenth_quad'));
 const failLast=n=>judgeFight(final,finalTargets.map(t=>last.slice(-n).includes(t)?{...t,grade:'miss'}:t),true);
 assert(failLast(1).won);
 assert(!failLast(4).ko && !failLast(4).won);
+const secretTargets=play(secret.chart).targets;
+const secretRoll=secretTargets.filter(t=>!t.isTeacher && t.startBeat>=secret.chart.totalBeats-1);
+assert.equal(secretRoll.length,4);
+const dropFromRoll=n=>judgeFight(secret,secretTargets.map(t=>secretRoll.slice(-n).includes(t)?{...t,grade:'miss'}:t),true);
+assert(dropFromRoll(2).won,'神級でも最後の連打の2音は取りこぼせる');
+assert(!dropFromRoll(3).ko && !dropFromRoll(3).won,'神級: 生き残っても達成数不足なら勝利しない');

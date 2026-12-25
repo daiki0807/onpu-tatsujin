@@ -70,6 +70,7 @@ export const ornaments = [
 ] as const;
 export type Progress = ReturnType<typeof fresh> & {
   ornament?:number;
+  kaguraouCleared?:boolean;
   crown?:boolean;
   legendaryCoat?:boolean;
   taikoColor?:number;
@@ -78,8 +79,13 @@ export type Progress = ReturnType<typeof fresh> & {
 
 // 勝利数は順番に初勝利を重ねた数。既にクリア済みのセーブもそのまま対象。
 const tsukikage=guardians.find(g=>g.model==='tsukikage')!;
-export function hasMoonRewards(p:Pick<Progress,'bossWins'>) {
-  return Number.isInteger(p.bossWins) && p.bossWins>tsukikage.index && p.bossWins<=guardians.length;
+const secret=guardians.find(g=>g.secretBoss)!;
+function validBossWins(p:Pick<Progress,'bossWins'|'kaguraouCleared'>) {
+  return Number.isInteger(p.bossWins) && p.bossWins>=0 && p.bossWins<=guardians.length
+    && (p.bossWins<=secret.index || p.kaguraouCleared===true);
+}
+export function hasMoonRewards(p:Pick<Progress,'bossWins'|'kaguraouCleared'>) {
+  return validBossWins(p) && p.bossWins>tsukikage.index;
 }
 export const storeKey='onpu_adventure_v1';
 export function loadProgress():Progress {
@@ -91,9 +97,10 @@ export function loadProgress():Progress {
       if (!Number.isInteger(p.ornament) || !ornaments[p.ornament] || ornaments[p.ornament].level>levelOf(p.xp)) delete p.ornament;
       if (!Number.isInteger(p.taikoColor) || !taikoColors[p.taikoColor]) delete p.taikoColor;
       if (!Number.isInteger(p.taikoShape) || !taikoShapes[p.taikoShape]) delete p.taikoShape;
+      if(p.bossWins!==secret.index+1 || p.kaguraouCleared!==true) delete p.kaguraouCleared;
       if(!hasMoonRewards(p) || p.crown!==true) delete p.crown;
       if(!hasMoonRewards(p) || p.legendaryCoat!==true) delete p.legendaryCoat;
-      return {...fresh(), ...p, bossWins:Number.isInteger(p.bossWins)&&p.bossWins>=0&&p.bossWins<=guardians.length?p.bossWins:0, ...(p.day===dayKey()?{}:emptyDay())};
+      return {...fresh(), ...p, bossWins:validBossWins(p)?p.bossWins:0, ...(p.day===dayKey()?{}:emptyDay())};
     }
   } catch { /* browser storage may be disabled */ }
   return fresh();
@@ -109,6 +116,7 @@ export function award(p:Progress,r:GameResultData) {
   const cleared = !r.chart.original && r.chart.stage===p.cleared && r.score>=r.maxScore*.65;
   const g=guardianOf(r.chart);
   const bossCleared=!!(g && r.fight?.won && g.index===p.bossWins && canBattle(g.index,p));
-  return {next:{...p,day,counts,bossWins:p.bossWins+Number(bossCleared),xp:p.xp+xp,cleared:p.cleared+Number(cleared)},
+  return {next:{...p,day,counts,bossWins:p.bossWins+Number(bossCleared),
+    ...(bossCleared && g?.secretBoss ? {kaguraouCleared:true} : {}),xp:p.xp+xp,cleared:p.cleared+Number(cleared)},
     reward:{xp,bossCleared,completed:completed.map(m=>m.label),cleared,up:levelOf(p.xp+xp)>levelOf(p.xp)}};
 }
