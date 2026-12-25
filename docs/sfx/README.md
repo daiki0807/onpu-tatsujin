@@ -2,6 +2,10 @@
 
 Sound generated the isolated taiko, marimba and hand clap effects. The WAV files are trimmed, level-adjusted mono PCM at 24 kHz. The two claps are separate takes.
 
+# Original finisher sound
+
+`dondon_finisher.wav` is a procedurally synthesized, non-musical firework sound made specifically for Dondon's finisher (approved version 2). It is mono 44.1 kHz, 16-bit PCM, 1.72 seconds; the report begins at 0.480 seconds to match the animation. Its peak is -7 dBFS. No external samples were used. The existing shared firework, boom, and instrument sounds are unchanged.
+
 # CC0 Sound Effects
 
 All `.mp3` files in this directory are derived from **CC0 1.0 Universal (Public Domain)** audio assets sourced from:

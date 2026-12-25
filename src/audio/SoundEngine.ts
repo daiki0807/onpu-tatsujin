@@ -1282,6 +1282,8 @@ class SoundEngine {
           this.playSfx('boom', { volume: 0.92, rate: 0.86, atTime: impact }, 0.35);
           break;
         default:
+          // 0.48秒で開くドンドン専用の花火音。読み込み失敗時は従来の3素材へ。
+          if (model === 'dondon' && this.playSfx('dondon_finisher', { volume: 1.0, rate: 1, atTime: t }, 0.06)) break;
           // ドンドン（おまつり花火）：打ち上げ → 尺玉炸裂＋重撃
           this.playSfx('swish', { volume: 0.68, rate: 0.9, atTime: t }, 0.2);
           this.playSfx('firework', { volume: 0.96, rate: 0.96, atTime: impact - 0.02 }, 0.38);
