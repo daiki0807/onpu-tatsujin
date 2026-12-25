@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { entrances } from '../game/entrance';
 import { RING, SMOKE, STAR, noise } from './entranceFx';
 import type { Stage } from './entranceStage';
+import { makeKaguraouShrine } from './kaguraouShrine';
 
 // ボスの演技。どれも「時刻 t を渡すと、その瞬間の姿になる」関数を返す。
 type Act = (stage:Stage)=>(t:number)=>void;
@@ -20,7 +21,7 @@ export const skies:Record<string,Sky>={
   tatamaru:{colors:['#04202c','#0c4a50','#3f9a7c'],fog:0x0e4048,near:8,far:30,ground:0x1c5c40,rim:0xa8ffe0,flare:0x8cffc8},
   takoking:{colors:['#101a58','#2450a8','#58b4e0','#ffd8a0'],fog:0x3a78c0,near:13,far:46,ground:0x1c3c94,rim:0x9ce8ff,flare:0x7ce4ff},
   goro:{colors:['#0a0620','#241448','#54388c'],fog:0x2a1a52,near:11,far:42,ground:0x40306c,rim:0xffe89c,flare:0xffe45c},
-  kaguraou:{colors:['#0e2430','#1e4849','#b88756','#ffce89'],fog:0x596454,near:10,far:38,ground:0x665140,rim:0xffbd72,flare:0xffdb86},
+  kaguraou:{colors:['#090915','#1d1230','#351634','#481c33'],fog:0x321b36,near:14,far:51,ground:0x392b45,rim:0xff8a46,flare:0xff7545},
   tsukikage:{colors:['#100735','#481766','#c44974'],stars:true,fog:0x762163,near:14,far:44,ground:0x743779,rim:0xffbf58,flare:0xff66bb},
   ryuga:{colors:['#0a2470','#1c62c0','#6cc0f0','#e4f6ff'],fog:0x4c94d8,near:15,far:62,ground:0x2c5ca8,rim:0xa0f4ff,flare:0x6cf4ff},
 };
@@ -391,11 +392,12 @@ const tsukikage:Act=({actor,fx,prop,light})=>{
 
 const kaguraou:Act=({actor,scene,fx,light,own})=>{
   const {root,parts}=actor,hit=entrances.kaguraou.hit;
-  const lacquer=new THREE.MeshStandardMaterial({color:0x812d24,metalness:.13,roughness:.39}),
-    gold=new THREE.MeshStandardMaterial({color:0xd39740,metalness:.68,roughness:.34}),
-    black=new THREE.MeshStandardMaterial({color:0x183438,metalness:.26,roughness:.44});
-  const disk=new THREE.CylinderGeometry(1,1,1,64), beam=new THREE.BoxGeometry(1,1,1);
-  own(lacquer,gold,black,disk,beam);
+  const lacquer=new THREE.MeshStandardMaterial({color:0x3b1829,metalness:.16,roughness:.39}),
+    gold=new THREE.MeshStandardMaterial({color:0x8c512b,metalness:.62,roughness:.40}),
+    black=new THREE.MeshStandardMaterial({color:0x181827,metalness:.23,roughness:.44}),
+    red=new THREE.MeshStandardMaterial({color:0x7b182d,emissive:0x7c1228,emissiveIntensity:.83,roughness:.78});
+  const disk=new THREE.CylinderGeometry(1,1,1,64), beam=new THREE.BoxGeometry(1,1,1), orb=new THREE.SphereGeometry(1,18,12);
+  own(lacquer,gold,black,red,disk,beam,orb);
   function shape(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number){
     const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(w,h,d);scene.add(o);return o;
   }
@@ -403,12 +405,39 @@ const kaguraou:Act=({actor,scene,fx,light,own})=>{
   shape(disk,gold,0,-.19,0,3.63,.055,2.63);
   shape(disk,lacquer,0,-.39,0,3.85,.17,2.82);
   for(const x of [-5.3,5.3]){
-    shape(beam,lacquer,x,1.05,-6.1,.32,5,.34);
-    shape(beam,gold,x,3.1,-6.1,.39,.15,.4);
+    shape(beam,black,x,1.95,-6.1,.46,6,.48);
+    shape(beam,gold,x,4.85,-6.1,.53,.14,.54);
+    shape(beam,lacquer,x,1.2,-6.1,.51,.4,.55);
+    shape(beam,black,x*.8,3.6,-5.64,.085,1.7,.085);
+    shape(orb,red,x*.8,2.43,-5.62,.42,.62,.42);
+    shape(disk,gold,x*.8,3.00,-5.62,.21,.11,.21);
+    shape(disk,black,x*.8,1.85,-5.62,.22,.11,.22);
   }
-  shape(beam,lacquer,0,3.44,-6.1,12.2,.35,.44);
-  shape(beam,black,0,3.71,-6.1,12.52,.2,.6);
-  shape(beam,gold,0,2.8,-6.1,11.14,.10,.24);
+  shape(beam,lacquer,0,5.02,-6.1,11.9,.32,.53);
+  shape(beam,black,0,5.34,-6.1,12.65,.35,.83);
+  shape(beam,gold,0,5.15,-6.1,11.85,.06,.6);
+  shape(beam,lacquer,0,4.07,-6.1,11.52,.22,.34);
+  const shrine=makeKaguraouShrine(),
+    shrineMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.76,metalness:.07}),
+    shrineGlow=new THREE.MeshBasicMaterial({vertexColors:true});
+  own(shrine.solid,shrine.lit,shrineMat,shrineGlow);
+  for(const [x,z,k] of [[-6.7,-12.4,.96],[9,-18.5,.89]]){
+    shape(shrine.solid,shrineMat,x,-.7,z,k,k,k);
+    shape(shrine.lit,shrineGlow,x,-.7,z,k,k,k);
+  }
+  // 皆既日食。薄く輝く赤い輪の外に、静かなコロナ。
+  const eclipGeo=new THREE.PlaneGeometry(8,8),
+    eclipMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:'varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 v;void main(){
+      float r=length(v),angle=atan(v.y,v.x);
+      float ring=.255,inside=1.-smoothstep(ring-.001,ring+.002,r);
+      float corona=exp(-abs(r-ring)*42.)*(.66+.18*sin(angle*13.)+.12*sin(angle*31.));
+      float edge=exp(-pow((r-ring-.004)*130.,2.));
+      vec3 c=mix(vec3(.047,.02,.071),vec3(1.,.25,.07),max(corona*.85,edge));
+      float alpha=max(inside,corona*.9+edge*.7);
+      gl_FragColor=vec4(c,clamp(alpha,0.,1.));}`});
+  own(eclipGeo,eclipMat);shape(eclipGeo,eclipMat,1.15,6.8,-9.7,1.42,1.42,1);
   return t=>{
     const a=hill(t,.51,.87,1.17),b=hill(t,1.22,1.54,1.88),kneel=1-S(t,.3,1.1),
       brace=hill(t,2.05,2.58,hit+.16),age=t-hit;
@@ -417,15 +446,15 @@ const kaguraou:Act=({actor,scene,fx,light,own})=>{
     parts.Left.rotation.set(.68*a-.24*brace,-.15*a,-.28*a+.3*brace);
     parts.Right.rotation.set(.69*b-.21*brace,.15*b,.24*b-.31*brace);
     actor.express(blink(t,1.92),.67+.29*brace,.04,max(a,b,brace));
-    light.level=.76+.24*S(t,.12,1.3);light.key=1.12;light.rim=1.35;
-    light.glow=1.5+3.1*max(a,b)+3.8*brace;light.glowColor.setHex(0xffc686);light.glowAt.set(-1,3.8,3.4);
+    light.level=.74+.26*S(t,.12,1.3);light.key=1.21;light.rim=1.55;
+    light.glow=1.5+3.1*max(a,b)+3.8*brace;light.glowColor.setHex(0xffbb92);light.glowAt.set(-1,3.8,3.4);
     for(const at of [.87,1.54,hit]){
       const u=t-at;if(u>0 && u<.92)fx.sprite(0,.04,0,1+7*u,0xffce74,.64*(1-u/.92),{kind:RING,flat:true});
     }
     fx.burst(age,{n:34,seed:14,at:[0,1.65,-.55],speed:[2,4.8],gravity:3,life:1.35,size:[.14,.03],colors:[0xffbc4f,0xffeed0,0x6de7c0],kind:STAR});
     for(let i=0;i<16;i++){
       const u=(t*.14+noise(i))%1;
-      fx.sprite((noise(i+2)-.5)*7,.2+3*u,(noise(i+5)-.7)*3,.052,0xffdf9b,.58*sin(u*PI),{kind:STAR});
+      fx.sprite((noise(i+2)-.5)*7,.2+3*u,(noise(i+5)-.7)*3,.052,0xff543b,.58*sin(u*PI),{kind:STAR});
     }
   };
 };

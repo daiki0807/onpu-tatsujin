@@ -282,7 +282,8 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       const height = container.clientHeight || 300;
       const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.1, 100);
       scene.add(camera);
-      const surroundings = festivalEnvironment(renderer);
+      const darkShrine = fight?.guardian.model === 'kaguraou';
+      const surroundings = festivalEnvironment(renderer,darkShrine);
       scene.environment = surroundings.texture;
       scene.environmentIntensity = .62;
       const bunny = makeBunny(pet);
@@ -327,7 +328,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       updateCameraForLayout(width, height);
 
       // ライティング（暖かなお祭りステージ光）
-      const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0x3b1d0c, .62);
+      const hemiLight = new THREE.HemisphereLight(0xfff7ed, darkShrine ? 0x302046 : 0x3b1d0c, .62);
       scene.add(hemiLight);
 
       const dirLight = new THREE.DirectionalLight(0xfff3dc, 1.75);
@@ -485,9 +486,11 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       const lanterns: { group: THREE.Group; phase: number; mat: THREE.MeshStandardMaterial; glow: number; baseColor: THREE.Color }[] = [];
       const cheers = boss ? undefined : makeFestivalCheers(camera,reduced);
       let gold = 0;
-      const goldLantern = new THREE.Color(0xffab1f);
-      const activeLanternColor = new THREE.Color(0xffd346);
-      const lanternConfigs = [
+      const goldLantern = new THREE.Color(darkShrine?0xc63732:0xffab1f);
+      const activeLanternColor = new THREE.Color(darkShrine?0xff593e:0xffd346);
+      const lanternConfigs = darkShrine ? [
+        {color:0x8f1830,phase:0},{color:0x9c2439,phase:1.6},{color:0x9c2439,phase:3.1},{color:0x8f1830,phase:4.5},
+      ] : [
         { color: 0xf97316, phase: 0 },
         { color: 0xf59e0b, phase: 1.6 },
         { color: 0xef4444, phase: 3.1 },
@@ -781,7 +784,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
           caps.setMatrixAt(8+idx,capPose);
           l.mat.color.copy(l.baseColor).lerp(goldLantern,gold);
           l.mat.emissive.copy(l.mat.color).lerp(activeLanternColor, l.glow);
-          l.mat.emissiveIntensity = 0.18 + l.glow * 1.38 + gold*.58;
+          l.mat.emissiveIntensity = darkShrine ? .23 + l.glow*.68 + gold*.2 : .18 + l.glow * 1.38 + gold*.58;
         });
 
         caps.instanceMatrix.needsUpdate=true;

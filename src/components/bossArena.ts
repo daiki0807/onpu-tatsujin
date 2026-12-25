@@ -55,7 +55,9 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
     vec2 p=d.xy/max(.05,-d.z);
     vec3 c=air(p.y);
     float far=length(p-moon.xy);
-    c+=${glsl(orb.glow)}*exp(-far*far/(moonSize*moonSize*7.))*.42+${glsl(orb.glow, .2)}*exp(-far*4.4);
+    ${orb.eclipse ? `float edge=abs(far-moonSize);
+      c+=${glsl(orb.glow,.68)}*exp(-edge*edge/(moonSize*moonSize*.065))+${glsl(orb.glow,.065)}*exp(-far*4.2);`
+      : `c+=${glsl(orb.glow)}*exp(-far*far/(moonSize*moonSize*7.))*.42+${glsl(orb.glow,.2)}*exp(-far*4.4);`}
     // 薄くたなびく雲。月の近くほど明るい
     float veil=texture2D(noise,vec2(p.x*.42+time*.0035,p.y*1.9)).r*.65+texture2D(noise,vec2(p.x*1.1-time*.005,p.y*4.4+.3)).r*.35;
     veil=smoothstep(.5,.78,veil)*fade(.12,.62,p.y);
@@ -63,13 +65,15 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
     float disc=fade(moonSize*.985,moonSize*1.02,far);
     float crater=texture2D(noise,(p-moon.xy)/moonSize*.16+.37).r;
     vec3 face=mix(${glsl(orb.face)},${glsl(orb.shade)},smoothstep(.46,.62,crater)*.75);
-    return mix(c,face*(1.03-.16*pow(far/moonSize,3.)),disc*(1.-veil*.4));
+    ${orb.eclipse ? `c=mix(c,face,disc*.99);
+    float halo=exp(-pow((far/moonSize-1.04)*45.,2.));
+    return mix(c,vec3(1.,.37,.16),halo*.95);` : `return mix(c,face*(1.03-.16*pow(far/moonSize,3.)),disc*(1.-veil*.4));`}
   }`;
   const still = prefersReducedMotion();
   const venue = new THREE.Group();
   venue.rotation.x = TILT;
   camera.add(venue);
-  const podium = mountPodium(camera);
+  const podium = mountPodium(camera,model==='kaguraou');
   const trash: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(thing: T) => { trash.push(thing); return thing; };
   const noise = own(cloudNoise());
@@ -449,7 +453,7 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
       const framing = Math.tan(camera.fov * Math.PI / 360) / camera.zoom;
       const compact = camera.aspect < 1.45;
       // 月は太鼓とボスの間。縦画面では、もちとボスの間の空に上げる
-      shared.moon.value.set(compact ? 0 : camera.aspect * framing * orb.x, compact ? .2 : orb.y, 0);
+      shared.moon.value.set(compact ? 0 : camera.aspect * framing * orb.x, compact && !orb.eclipse ? .2 : orb.y, 0);
       shared.moonSize.value = orb.size * (compact ? .82 : 1);
     },
     update(now, _peak, tier = 0) {

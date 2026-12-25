@@ -13,11 +13,11 @@ export function prepareRenderer(renderer: THREE.WebGLRenderer) {
  * 金具や漆に映り込む「夜祭りの景色」。実際の舞台とは別に、光る板だけの
  * 小さな部屋を1回だけ描いて環境マップにする（毎コマの負担はない）。
  */
-export function festivalEnvironment(renderer: THREE.WebGLRenderer) {
+export function festivalEnvironment(renderer: THREE.WebGLRenderer, dark = false) {
   const room = new THREE.Scene();
   const trash: { dispose(): void }[] = [];
   const sky = new THREE.SphereGeometry(20, 24, 16);
-  const top = new THREE.Color(0x3c2f63), middle = new THREE.Color(0xb4684f), ground = new THREE.Color(0x2c1820);
+  const top = new THREE.Color(dark?0x242037:0x3c2f63), middle = new THREE.Color(dark?0x56374f:0xb4684f), ground = new THREE.Color(dark?0x1b1028:0x2c1820);
   const colors = new Float32Array(sky.attributes.position.count * 3);
   const c = new THREE.Color();
   for (let i = 0; i < sky.attributes.position.count; i++) {
@@ -44,11 +44,11 @@ export function festivalEnvironment(renderer: THREE.WebGLRenderer) {
     trash.push(mat);
   };
   lamp(box, 0xfff0d8, 9, [7, 12, 7], [7, 4, .2]);       // 手前上の大きな明かり
-  lamp(box, 0xffc98a, 3.4, [-10, 6, 6], [2.4, 7, .2]);  // 左の屋台の明かり
-  lamp(ball, 0xcfdcff, 10, [8, 8, -13], [1.5, 1.5, 1.5]); // 月
+  lamp(box, dark?0xffab87:0xffc98a, 3.4, [-10, 6, 6], [2.4, 7, .2]);  // 左の屋台の明かり
+  lamp(ball, dark?0xd4adff:0xcfdcff, dark?5.8:10, [8, 8, -13], [1.5, 1.5, 1.5]); // 月
   for (let i = 0; i < 9; i++) {                         // ぐるりと並ぶ提灯
     const a = (i / 9) * Math.PI * 2 + .3;
-    lamp(ball, i % 2 ? 0xff7a2c : 0xffc24a, 9, [Math.cos(a) * 11, 3.6 + (i % 3) * .6, Math.sin(a) * 11], [.8, 1, .8]);
+    lamp(ball, dark ? (i%2?0xf64a25:0xc81d43) : i % 2 ? 0xff7a2c : 0xffc24a, dark?3.8:9, [Math.cos(a) * 11, 3.6 + (i % 3) * .6, Math.sin(a) * 11], [.8, 1, .8]);
   }
 
   const pmrem = new THREE.PMREMGenerator(renderer);

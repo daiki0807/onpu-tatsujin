@@ -56,8 +56,12 @@ function stageFloor() {
 }
 
 // Two lacquer podiums keep the performers grounded in the stacked battle layout.
-function platforms() {
-  const profile: [number,number,number][] = [
+function platforms(dark=false) {
+  const profile: [number,number,number][] = dark ? [
+    [.9,-.3,0x0d0a18],[.92,-.12,0x34182a],[1,-.1,0xaa5339],
+    [1,-.065,0x693448],[1,0,0x2e1729],[.95,.015,0xc17c44],
+    [.9,.015,0x3c2638],[.44,.015,0x191321],[0,.015,0x110f20],
+  ] : [
     [.9,-.3,0x29132d], [.92,-.12,0x842531], [1,-.1,0xffb03a],
     [1,-.065,0xdf702c], [1,0,0x762234], [.95,.015,0xffbd60],
     [.9,.015,0x9a5242], [.44,.015,0x371b32], [0,.015,0x231632],
@@ -80,8 +84,8 @@ export interface Venue {
 }
 
 /** 縦長の画面で、もちとボスが立つ漆の台。横長の画面では隠す。 */
-export function mountPodium(camera: THREE.PerspectiveCamera) {
-  const podium = platforms();
+export function mountPodium(camera: THREE.PerspectiveCamera, dark = false) {
+  const podium = platforms(dark);
   const pose = new THREE.Object3D();
   podium.visible = false;
   camera.add(podium);

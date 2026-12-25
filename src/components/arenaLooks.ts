@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeKaguraouShrine } from './kaguraouShrine';
 
 /** 画面の色。'#rrggbb' か、0〜1の3つの数で書く。 */
 export type Tone = string | [number, number, number];
@@ -30,7 +31,7 @@ export interface Look {
   stars?: boolean;
   veil: [Tone, Tone];
   /** 月（タコキングは夕日） */
-  disc: { face: Tone; shade: Tone; glow: Tone; size: number; x: number; y: number };
+  disc: { face: Tone; shade: Tone; glow: Tone; size: number; x: number; y: number; eclipse?: boolean };
   light: { base: Tone; key: Tone; top: Tone; edge: Tone };
   /** もちとボスの輪郭に当てる光 */
   rim: number;
@@ -269,21 +270,30 @@ export const arenas: Record<string, Look> = {
     },
   },
 
-  // 朝日に浮かぶ神楽殿。輪郭に金色の光、青緑の山に朱塗りの楼。
+  // 陰の神楽殿。赤い皆既日食、黒い瓦、深い紫の雲海。
   kaguraou: {
-    air:['#eca466','#c28b63','#396264','#102d39'],veil:['#54726c','#ffd79c'],
-    disc:{face:'#fff1c9',shade:'#ffdb9f',glow:'#f9ae5e',size:.117,x:-.49,y:.19},
-    light:{base:'#487067',key:'#9a7961',top:'#59818a',edge:'#ffce84'},rim:0xffc885,
-    floor:{kind:'plank',a:'#39252a',b:'#623b32',seam:'#231b22',gloss:.16,radius:22,ring:'#cc9a52',mirror:.66},
-    sea:{kind:'cloud',deep:'#153d49',mid:'#517674',lit:'#f9c793'},
-    mist:['#476567','#ffd8a4',.48],motes:{color:'#ffe09c',count:26,size:.065,path:'rise'},
-    rail:[0x923c32,0xd3a351],lamps:{kind:'toro',light:'#bb8348',stone:[0x413f41,0x746354],reach:.22,at:[[-9,-19],[10,-21],[-5,-29],[5,-29]]},
-    from:'ryuga',parts:['Peaks','Temple'],
-    build({parts,put,row,movable}){
-      row(parts.Peaks,[put(2,FLOOR-3.9,-42,[1.6,.94,1.2])],{far:true});
+    air:['#502039','#32162e','#170f2e','#090b1c'],veil:['#2f203f','#70304c'],
+    disc:{face:'#10091a',shade:'#060512',glow:'#f66b42',size:.095,x:0,y:.155,eclipse:true},
+    light:{base:'#343453',key:'#684357',top:'#4d4269',edge:'#ad576a'},rim:0xff783c,
+    floor:{kind:'stone',a:'#171729',b:'#2c243b',seam:'#090815',gloss:.20,radius:22,ring:'#b46c3c',mirror:.46},
+    sea:{kind:'cloud',deep:'#110d22',mid:'#2d1b38',lit:'#5d293c'},
+    mist:['#271831','#6e3152',.55],motes:{color:'#ff593d',count:28,size:.085,path:'rise'},
+    rail:[0x362035,0x9c4f36],
+    lamps:{kind:'brazier',light:'#a33a30',stone:[0x26233c,0x684356],flame:['#ffe0a2','#ff662f','#a81936'],at:[[-9,-19],[10,-21],[-5,-27],[5,-27]]},
+    from:'ryuga',parts:['Peaks'],
+    build(kit){
+      const {parts,put,row,own,movable}=kit;
+      const peaks=kit.paint(parts.Peaks.clone(),(x,y,z)=>new THREE.Color(0x241e35).lerp(new THREE.Color(0x4a354b),.13+.28*rand(x+y+z)).getHex());
+      row(peaks,[put(2,FLOOR-3,-50,[1.45,.85,1.1])],{far:true});
+      const shrine=makeKaguraouShrine();
+      own(shrine.solid);own(shrine.lit);
       const whole=[new THREE.Matrix4()];
-      for(const mesh of row(parts.Temple,whole,{mirror:true,face:'tiled'}))
-        movable.push({mesh,local:whole,base:c=>c?put(-3.6,FLOOR,-35,.95,.22):put(-12.9,FLOOR-.5,-30,1.25,.28)});
+      const base=(c:boolean)=>c?put(-3.7,FLOOR,-36,.99,.06):put(-12.5,FLOOR-.45,-30,1.16,.22);
+      for(const mesh of row(shrine.solid,whole,{mirror:true}))movable.push({mesh,local:whole,base});
+      for(const mesh of row(shrine.lit,whole,{face:'paper'}))movable.push({mesh,local:whole,base});
+      const distant=[put(13,FLOOR-.65,-54,.80,-.22),put(-31,FLOOR-.75,-57,.88,.30)];
+      row(shrine.solid,distant,{far:true});
+      row(shrine.lit,distant,{face:'paper',far:true});
     },
   },
   // 月夜の大決戦：巨大な月へ続く千本鳥居と、紫のきつね火
