@@ -99,7 +99,7 @@
 .secret-invite small{color:#ffdc8d;font-weight:850}
 .secret-invite span{font-size:.9em}
 .reward .secret-invite button{margin:6px 0 0;color:#362910;background:#ffda83;box-shadow:0 3px #7c5429}
-[data-guardian=kaguraou] .matsuri{background:radial-gradient(ellipse at 63% 30%,#e4a65a 0%,#23706a 42%,#17282c 78%)}
+[data-guardian=kaguraou] .matsuri{background:radial-gradient(ellipse at 52% 24%,#633240 0%,#221333 48%,#100c20 82%)}
 [data-guardian=kaguraou][data-intro] .taiko-3d-stage{--ink:#1b473f;--flare:#ffc56e}
 .boss-aura[data-model=kaguraou]{background:radial-gradient(transparent 31%,#a0efc074 46%,#ffc15d99 59%,transparent 72%)}
 .finisher-kaguraou .finisher-core{background:radial-gradient(white,#ffe2a0 25%,#ff9c3b 48%,#0b977e 73%,transparent)}
@@ -110,3 +110,11 @@
  .secret-boss .lion-art{width:78px}
  .secret-caption{padding:.65em 0}
 }
+
+/* Show the global tolerance setting right next to the battle challenge. */
+.adventure main .boss-judge-settings{margin:.65rem 0;padding:.65rem;border:1px solid #d99b59;border-radius:14px;background:#201b33;color:#ffefd9;display:grid;grid-template-columns:auto 1fr;gap:.4rem .65rem;align-items:center}
+.boss-judge-settings>span{font-weight:900;font-size:.9rem}
+.boss-judge-settings>div{display:flex;gap:.4rem}
+.adventure main .boss-judge-settings button{flex:1;border-radius:10px;min-height:40px;background:#342b49;color:#fff;border:1px solid #a17b57;font-size:.86rem;font-weight:800}
+.adventure main .boss-judge-settings button[aria-pressed=true]{background:#ffe3a2;color:#422c17;border-color:#fff3d1}
+.boss-judge-settings small{grid-column:1/-1;font-size:.75rem;line-height:1.4;text-align:center;color:#fff1d4}

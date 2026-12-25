@@ -229,7 +229,7 @@ export const LaneBeamedSvg: React.FC<LaneBeamedSvgProps> = ({
       {Array.from({ length: count }).map((_, idx) => {
         const cx = padX + idx * stepBeat * pxPerBeat;
         const grade = subGrades[idx];
-        const circleR = kind === 'eighth_pair' ? 22 : 16.5;
+        const circleR = Math.min(kind==='eighth_pair'?22:16.5, stepBeat*pxPerBeat*.5-2.5);
         let badgeFill = isTeacher ? '#fef3c7' : '#ffedd5';
         let badgeStroke = isTeacher ? '#d97706' : '#ea580c';
         if (grade === 'perfect') {

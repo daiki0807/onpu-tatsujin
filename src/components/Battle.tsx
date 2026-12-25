@@ -62,7 +62,16 @@ export function TurnGuide({state:{beat,guardian,block,phase,won,chargeHits}}:{st
 export function GuardianScenery({model}:{model:string}){
   if(model==='dondon')return null;
   return <svg className="guardian-sky" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
-    <circle cx="657" cy="120" r="57" fill="#fff2b6"/>
+    {model==='kaguraou' ? <g>
+      <circle cx="525" cy="96" r="57" fill="#100a20" stroke="#ef6945" strokeWidth="5"/>
+      <circle cx="525" cy="96" r="63" fill="none" stroke="#a53e47" strokeWidth="4" opacity=".6"/>
+      <g fill="#1b1529" stroke="#57253a" strokeWidth="3">
+        <path d="M95 338V215H332V338Z M72 214Q210 198 355 214L330 185H99Z"/>
+        <path d="M124 184V144H304V184Z M110 144Q215 127 316 144L291 122H133Z"/>
+        <path d="M164 122V90H269V122Z M146 90Q212 82 287 90L258 64H174Z"/>
+      </g>
+      {[127,172,215,259,303].map(x=><rect key={x} x={x} y="236" width="18" height="78" fill="#b93543" opacity=".73"/>)}
+    </g> : <circle cx="657" cy="120" r="57" fill="#fff2b6"/>}
     {model==='nobiru' && Array.from({length:12},(_,i)=><g key={i} transform={'translate('+(i*89)+',138)'}>
       <path d="M0 160V0H90V160" fill={i%2?'#632a36':'#421e3f'}/>
       <path d="M-8 9L10 -14H80L97 9Z" fill="#231d39"/>
@@ -126,7 +135,6 @@ export function BattleEffects({state:b, fallback, strike}:{
   return <div className="battle-fx" aria-hidden="true">
     {fallback && <span className="oni-placeholder"><GameIcon name={g.index===0?'oni':g.chart.icon}/></span>}
     {b.phase === 'rhythm' && <Attack key={b.block?.startBeat} state={b} fallback={fallback}/>}
-    {b.phase === 'rhythm' && b.guards>0 && <div key={'g'+b.guards} className="reflect">ナイスガード！</div>}
     {b.phase === 'rhythm' && strike && <div key={'hit'+strike.id} className="boss-strike"
       data-guard={strike.guard} data-heavy={strike.heavy}>
       <i className="counter-shot"/>
@@ -146,7 +154,6 @@ export function BattleEffects({state:b, fallback, strike}:{
       <i className="transform-flash"/>
       <strong>ほんきを<br/>だしてきた！</strong>
     </div>}
-    {b.phase === 'rhythm' && g.index>0 && b.skills>0 && !end && <strong key={'s'+b.skills} className="skill-hit">わざ せいこう！</strong>}
     {fallback && b.phase === 'finisher_firing' && <div className={'finisher-attack finisher-'+g.model}>
       <i className="finisher-core"/>
       <i className="finisher-ring"/>
@@ -154,12 +161,12 @@ export function BattleEffects({state:b, fallback, strike}:{
       <i className="finisher-spark s2"/>
       <i className="finisher-spark s3"/>
     </div>}
-    {b.phase==='rhythm' && <>
+    {b.phase==='rhythm' && form.stage!=='transform' && <div className="battle-status-strip">
     <div className="power">ひっさつ <span><i style={{width:(b.energy/g.goal*100)+'%'}}/></span></div>
     <div className={'call '+(play?'playing':'')}>
       {callText}
     </div>
-    </>}
+    </div>}
     {b.phase === 'finisher_firing' && <div className="finisher">
       <small>{b.chargeHits} れんだ！</small>
       大せいこう！

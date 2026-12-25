@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { soundEngine } from '../audio/SoundEngine';
 import { adventureChart, bands, coats, hasMoonRewards, ornaments, levelOf, listenChart, missions, Progress, stops, taikoColors, taikoShapes } from '../game/adventure';
-import type { StageChart } from '../types/music';
+import type { StageChart, JudgeMode } from '../types/music';
 import { PRACTICE_CHARTS } from '../data/practiceCharts';
 import { HeaderBar } from './HeaderBar';
 import { makeBunny } from './bunny';
@@ -39,7 +39,7 @@ export function BossPortrait({model}:{model:string}) {
   </span>;
 }
 
-function Journey({p,play}:{p:Progress;play:Play}) {
+function Journey({p,play,judgeMode='easy',onJudgeMode}:{p:Progress;play:Play;judgeMode?:JudgeMode;onJudgeMode?:(m:JudgeMode)=>void}) {
   const roster=guardians.filter(b=>!b.secretBoss || canBattle(b.index,p));
   const next=guardians[p.bossWins];
   const [choice,select]=useState(Math.min(p.bossWins,guardians.length-1));
@@ -75,6 +75,14 @@ function Journey({p,play}:{p:Progress;play:Play}) {
         </button>;
       })}
     </div>
+    {open && <div className="boss-judge-settings" aria-label="はんていの設定">
+      <span>はんてい</span>
+      <div role="group" aria-label="はんていの広さ">
+        <button type="button" aria-pressed={judgeMode==='easy'} onClick={()=>onJudgeMode?.('easy')}>やさしい</button>
+        <button type="button" aria-pressed={judgeMode==='normal'} onClick={()=>onJudgeMode?.('normal')}>ふつう</button>
+      </div>
+      <small>{judgeMode==='easy'?'少しずれても せいこうしやすいよ。':'ぴったりの リズムを めざそう。'}<br/>◎ ばっちり　○ せいこう　× ミス</small>
+    </div>}
     {open ? <button className="boss-entry" onClick={()=>play(g.chart)}>
       <GameIcon name={choice===0?'oni':g.chart.icon}/> {g.secretBoss?'神級 ':g.finalBoss?'激ムズ ':''}{g.name}と たいけつ！　<GameIcon name="play"/>
       <small>{bossRules(g).map((line,k)=><span key={k}>{k>0 && <br/>}{line}</span>)}</small>
@@ -343,9 +351,9 @@ function Puzzle({play}:{play:Play}) {
   </div>;
 }
 
-export function Adventure({p,save,tab,go,play,back,furigana,toggle,failed}:{
+export function Adventure({p,save,tab,go,play,back,furigana,toggle,failed,judgeMode,onJudgeMode}:{
   p:Progress;save:(p:Progress)=>void;tab:Tab;go:(t:Tab)=>void;play:Play;back:()=>void;
-  furigana:boolean;toggle:()=>void;failed:boolean;
+  furigana:boolean;toggle:()=>void;failed:boolean;judgeMode?:JudgeMode;onJudgeMode?:(m:JudgeMode)=>void;
 }){
   const [puzzle,setPuzzle]=useState(false);
   return <div className={`screen-shell adventure ${tab==="map"?"archipelago":""}`}>
@@ -355,7 +363,7 @@ export function Adventure({p,save,tab,go,play,back,furigana,toggle,failed}:{
         <progress value={p.xp>=120?30:p.xp%30} max={30}/><b>{p.xp} XP</b></div>
       <nav>{tabs.map(([id,label])=><button key={id} aria-pressed={id===tab} onClick={()=>{go(id);setPuzzle(false);}}><GameIcon name={id}/> {label}</button>)}</nav>
       <section>
-        {tab==='map' && <Journey p={p} play={play}/>}
+        {tab==='map' && <Journey p={p} play={play} judgeMode={judgeMode} onJudgeMode={onJudgeMode}/>}
         {tab==='pet' && <Wardrobe p={p} save={save}/>}
         {tab==='daily' && <>
           <h2>きょうのミッション</h2><p>１つできると ＋10 XP！ いつもの曲でも たまるよ。</p>

@@ -4,11 +4,11 @@ const {outputFiles}=await build({entryPoints:['src/audio/SfxBank.ts'],bundle:tru
 const {sfxBank,SFX_IDS}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 // 本物のブラウザと同じく、start() の前の stop() は例外にする（ボス戦が真っ白になった原因）
 const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
-const made=[];
+const made=[], gains=[];
 const ctx={currentTime:1,
-  createGain:()=>({gain:param(),connect(){}}),
+  createGain:()=>{ const g={gain:param(),connect(){},disconnect(){this.disconnected=true}};gains.push(g);return g; },
   createBufferSource(){
-    const s={playbackRate:param(),connect(){},started:false,stopped:0,
+    const s={playbackRate:param(),connect(){},disconnect(){this.disconnected=true},started:false,stopped:0,
       start(){this.started=true},
       stop(at){ if(!this.started) throw new Error('InvalidStateError'); this.stopped=at; }};
     made.push(s); return s;
@@ -39,4 +39,7 @@ assert.equal(made.at(-1).stopped,0,'do not schedule a stop on a full-length fini
 assert.equal(disconnected,false);
 made.at(-1).onended();
 assert.equal(disconnected,true,'clean up when the full sample has actually ended');
+assert.equal(made.at(-1).disconnected,true);
+assert.equal(gains.at(-1).disconnected,true);
+assert.equal(made.at(-1).onended,null);
 console.log('SFX: all',SFX_IDS.length,'samples start before they are stopped');

@@ -66,10 +66,10 @@ export function guardianOf(chart:StageChart) {
 }
 
 // A multi-hit technique must be completed in one group. A short hold can
-// still earn partial credit in practice, but cannot activate the special.
+// must also meet the shared duration threshold for a successful grade.
 export function judgeFight(g:Guardian,targets:RuntimeTarget[],ended:boolean) {
   const ok=(t:RuntimeTarget)=>t.status==='judged' && t.grade && t.grade!=='miss'
-    && (t.action!=='hold' || (t.heldBeats??0)>=t.durationBeats*.8);
+    && (t.action!=='hold' || (t.heldBeats??0)+1e-8>=t.durationBeats*.8);
   let guards=0,taps=0,skills=0;
   // ボスの攻撃が当たったブロック：自分の番で判定済みの失敗。1ブロック1ダメージ。
   const hurt=new Set<string>();
@@ -124,6 +124,6 @@ export function canBattle(i:number,p:{bossWins:number;cleared:number}) {
 
 /** 選択時の先読みと対決で、更新後の同じモデルを参照する。 */
 export function guardianModelUrl(model: string) {
-  const version = { kaguraou:'v2', ryuga:'5818091', tatamaru:'20261223', dondon:'20261223', nobiru:'20261223', goro:'20261223', tsukikage:'20261223' }[model];
+  const version = { kaguraou:'v2-fast','stage-kaguraou':'v2-fast', ryuga:'5818091', tatamaru:'20261223', dondon:'20261223', nobiru:'20261223', goro:'20261223', tsukikage:'20261223' }[model];
   return new URL(model + '.glb' + (version ? '?v=' + version : ''), document.baseURI).href;
 }

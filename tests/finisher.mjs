@@ -61,6 +61,10 @@ try {
       const textures=[...material].filter(m=>m.map && m.normalMap);assert(textures.length===14);
       assert(textures.every(m=>m.map.image.width===384 && m.normalMap.image.height===384),'V2 original skin resolution');
       assert.ok(boss.actor.drum.getObjectByName('Drum'));
+      const triangles=scene=>{let n=0;scene.traverse(o=>{if(o.isMesh)n+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});return n;};
+      assert(triangles(asset.scene)<=61000 && triangles(drum.scene)<=9000,'V2 real-time budgets');
+      assert(bytes.length<5.5*1024*1024,'Lossless compressed textures, original 384 resolution');
+      assert(boss.actor.propsReady(),'Drum is ready before rendering entrance');
     }else assert.ok(sent.size,model+' has no skin values');
     assert.ok([...sent].reduce((n,a)=>n+a.byteLength,0)<=bytes.length,model+' uploads vertices more than once');
     // 毛並みは毛のあるボスの本体だけに付き、画質の段階を下げると層が減る

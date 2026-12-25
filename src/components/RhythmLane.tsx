@@ -53,7 +53,9 @@ const JudgeTargetFx = React.memo(
           }, 130);
 
           const id = seqRef.current++;
-          setBursts((prev) => [...prev.slice(-3), { id, kind }]);
+          burstTimersRef.current.forEach(t=>window.clearTimeout(t));
+          burstTimersRef.current.clear();
+          setBursts([{ id, kind }]);
           const timer = window.setTimeout(() => {
             burstTimersRef.current.delete(timer);
             setBursts((prev) => prev.filter((b) => b.id !== id));
@@ -98,14 +100,14 @@ const JudgeTargetFx = React.memo(
               }}
             >
               {bursts.map((burst) => {
-                const sparks = SPARK_ANGLES[burst.kind];
+                const sparks = isMobileLayout ? SPARK_ANGLES[burst.kind].filter((_,i)=>i%2===0) : SPARK_ANGLES[burst.kind];
                 return (
                   <div key={burst.id} className="lane-hit-burst" data-kind={burst.kind}>
                     {(burst.kind === 'perfect' || burst.kind === 'release' || burst.kind === 'good') && (
                       <span className="burst-core" />
                     )}
                     <span className="burst-ring" />
-                    {(burst.kind === 'perfect' || burst.kind === 'release') && (
+                    {!isMobileLayout && (burst.kind === 'perfect' || burst.kind === 'release') && (
                       <span className="burst-ring burst-ring-inner" />
                     )}
                     {sparks.map((angle, i) => (
@@ -140,6 +142,7 @@ interface RhythmLaneProps {
   turns?: import('../types/music').StageChart['banners'];
   targetMap: Map<string, RuntimeTarget>;
   totalBeats: number;
+  visibleBeat: number;
   pxPerBeat: number;
   judgeLineX: number;
   showGuide: boolean;
@@ -155,13 +158,14 @@ interface RhythmLaneProps {
  * GameScreen の requestAnimationFrame から transform: translate3d(...) を直接更新することで
  * React 再描画ゼロの完全 60fps / 120fps なめらかスクロールを実現する
  */
-export const RhythmLane: React.FC<RhythmLaneProps> = ({
+export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
   scrollWorldRef,
   laneFxRef,
   visuals,
   turns,
   targetMap,
   totalBeats,
+  visibleBeat,
   pxPerBeat,
   judgeLineX,
   showGuide,
@@ -169,19 +173,41 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
   popup,
   isMobileLayout,
 }) => {
+
   const badgeSize = isMobileLayout ? 54 : 64;
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [width,setWidth]=useState(typeof window==='undefined'?960:window.innerWidth);
+  useEffect(()=>{
+    const node=trackRef.current;
+    if(!node || typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(([e])=>setWidth(e.contentRect.width));
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[]);
+  // Only mount near the viewport. Four beats behind retain long holds; two ahead prevent edge pop-in.
+  const firstBeat=Math.max(0,visibleBeat-5);
+  const lastBeat=Math.min(totalBeats,visibleBeat+Math.ceil(width/pxPerBeat)+2);
+  const compactNotes=useMemo(()=>{
+    const set=new Set<string>();
+    const sorted=[...visuals].sort((a,b)=>a.startBeat-b.startBeat);
+    for(let i=1;i<sorted.length;i++){
+      const previous=sorted[i-1],current=sorted[i];
+      if(previous.kind==='sixteenth_quad' && current.startBeat-(previous.startBeat+.75)<.4) set.add(current.id);
+    }
+    return set;
+  },[visuals]);
 
   const gridBeats = useMemo(() => {
     const arr: number[] = [];
-    for (let b = 0; b <= totalBeats; b++) {
+    for (let b = firstBeat; b <= lastBeat; b++) {
       arr.push(b);
     }
     return arr;
-  }, [totalBeats]);
+  }, [firstBeat,lastBeat]);
 
   return (
     <div className={`rhythm-lane-wrap ${isMobileLayout ? 'lane-mobile' : 'lane-desktop'}`}>
-      <div className="lane-track">
+      <div className="lane-track" ref={trackRef}>
         {/* 判定枠＆衝撃波リング・弾けパーティクル（独立コンポーネントで親の再描画ゼロ） */}
         <JudgeTargetFx
           ref={laneFxRef}
@@ -193,7 +219,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
 
         {/* GPU直結のスクロール世界（毎フレーム translate3d だけが動く） */}
         <div ref={scrollWorldRef} className="lane-scroll-world">
-          {turns?.map(turn => (
+          {turns?.filter(turn=>turn.endBeat>=firstBeat && turn.startBeat<=lastBeat).map(turn => (
             <div key={turn.startBeat} aria-hidden="true" className={'turn-zone zone-'+turn.type}
               style={{left:judgeLineX+turn.startBeat*pxPerBeat,
                 width:(turn.endBeat-turn.startBeat)*pxPerBeat}}>
@@ -209,7 +235,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
               <div
                 key={`grid-${b}`}
                 className={`lane-grid-line ${isMeasureLine ? 'measure-line' : 'beat-line'}`}
-                style={{ transform: `translate3d(${x}px, 0, 0)` }}
+                style={{ left: x }}
               >
                 {b < totalBeats && (
                   <span className={`lane-beat-num ${isMeasureLine ? 'downbeat-num' : ''}`}>
@@ -221,7 +247,9 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
           })}
 
           {/* 流れてくる音符・休符ノーツ */}
-          {visuals.map((v) => {
+          {visuals.filter(v=>v.startBeat+v.durationBeats>=firstBeat && v.startBeat<=lastBeat).map((v) => {
+            const compact=compactNotes.has(v.id);
+            const noteSize=compact?Math.min(badgeSize,pxPerBeat*.25-3):badgeSize;
             const x = judgeLineX + v.startBeat * pxPerBeat;
             const targets = v.targetIds.map((id) => targetMap.get(id)!);
             const primary = targets[0];
@@ -241,8 +269,8 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
               return (
                 <div
                   key={v.id}
-                  className={`lane-note-anchor ${v.isTeacher ? 'teacher-note' : ''} ${tapClearedClass}`}
-                  style={{ transform: `translate3d(${x}px, -50%, 0)` }}
+                  className={`lane-note-anchor ${compact?'compact-note ':''}${v.isTeacher ? 'teacher-note' : ''} ${tapClearedClass}`}
+                  style={{ left:x }}
                 >
                   <LaneBeamedSvg
                     kind={v.kind}
@@ -266,7 +294,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
 
             // ② 長押し音符（二分・付点二分・全音符・付点四分）
             if (v.action === 'hold') {
-              const barWidth = Math.max(46, v.durationBeats * pxPerBeat - badgeSize * 0.62);
+              const barWidth = Math.max(46, v.durationBeats * pxPerBeat - noteSize * 0.62);
               const prog = primary?.holdProgress ?? 0;
               const isHoldingNow = primary?.status === 'holding';
               const grade = primary?.grade;
@@ -278,8 +306,8 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
               return (
                 <div
                   key={v.id}
-                  className={`lane-note-anchor ${v.isTeacher ? 'teacher-note' : ''} ${holdClearedClass}`}
-                  style={{ transform: `translate3d(${x}px, -50%, 0)` }}
+                  className={`lane-note-anchor ${compact?'compact-note ':''}${v.isTeacher ? 'teacher-note' : ''} ${holdClearedClass}`}
+                  style={{ left:x }}
                 >
                   <div
                     className={`hold-tail-bar ${isHoldingNow ? 'active' : ''} ${
@@ -296,12 +324,12 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
                       grade ? `judged-${grade}` : ''
                     }`}
                     style={{
-                      width: `${badgeSize}px`,
-                      height: `${badgeSize}px`,
-                      marginLeft: `${-badgeSize / 2}px`,
+                      width: `${noteSize}px`,
+                      height: `${noteSize}px`,
+                      marginLeft: `${-noteSize / 2}px`,
                     }}
                   >
-                    <NoteSvg kind={v.kind} size={badgeSize * 0.76} holeFill="#ffffff" />
+                    <NoteSvg kind={v.kind} size={noteSize * 0.76} holeFill="#ffffff" />
                   </div>
 
                   {showGuide && (
@@ -315,15 +343,15 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
 
             // ③ 休符（四分休符・二分休符・八分休符）
             if (v.action === 'rest') {
-              const restWidth = Math.max(badgeSize - 4, v.durationBeats * pxPerBeat - badgeSize * 0.62);
+              const restWidth = Math.max(noteSize - 4, v.durationBeats * pxPerBeat - noteSize * 0.62);
               const grade = primary?.grade;
               const isMultiBeatRest = v.durationBeats >= 1.5;
 
               return (
                 <div
                   key={v.id}
-                  className={`lane-note-anchor ${v.isTeacher ? 'teacher-note' : ''}`}
-                  style={{ transform: `translate3d(${x}px, -50%, 0)` }}
+                  className={`lane-note-anchor ${compact?'compact-note ':''}${v.isTeacher ? 'teacher-note' : ''}`}
+                  style={{ left:x }}
                 >
                   {isMultiBeatRest && (
                     <div
@@ -336,12 +364,12 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
                   <div
                     className={`note-rest-capsule ${grade ? `judged-${grade}` : ''}`}
                     style={{
-                      width: `${badgeSize - 2}px`,
-                      height: `${badgeSize - 2}px`,
-                      marginLeft: `${-(badgeSize - 2) / 2}px`,
+                      width: `${noteSize - 2}px`,
+                      height: `${noteSize - 2}px`,
+                      marginLeft: `${-(noteSize - 2) / 2}px`,
                     }}
                   >
-                    <NoteSvg kind={v.kind} size={badgeSize * 0.7} color="#0369a1" />
+                    <NoteSvg kind={v.kind} size={noteSize * 0.7} color="#0369a1" />
                     <span className="rest-zzz-badge" aria-hidden="true">
                       <GameIcon name="rest"/>
                     </span>
@@ -353,13 +381,13 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
 
             // ④ 単発音符（四分音符 ♩ / 単体八分音符 ♪）
             const grade = primary?.grade;
-            const singleSize = v.kind === 'eighth_single' ? badgeSize * 0.88 : badgeSize;
+            const singleSize = v.kind === 'eighth_single' ? noteSize * 0.88 : noteSize;
 
             return (
               <div
                 key={v.id}
-                className={`lane-note-anchor ${v.isTeacher ? 'teacher-note' : ''} ${tapClearedClass}`}
-                style={{ transform: `translate3d(${x}px, -50%, 0)` }}
+                className={`lane-note-anchor ${compact?'compact-note ':''}${v.isTeacher ? 'teacher-note' : ''} ${tapClearedClass}`}
+                style={{ left:x }}
               >
                 <div
                   className={`note-circle-badge tap-badge ${grade ? `judged-${grade}` : ''}`}
@@ -377,12 +405,11 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
           })}
         </div>
 
-        {/* 判定ポップアップ */}
+        {/* 判定はレーン左上の定位置に。譜面・エフェクトとは独立。 */}
         {popup && (
           <div
-            key={popup.id}
             className={`judge-popup popup-${popup.grade}`}
-            style={{ left: `${judgeLineX}px` }}
+            role="status"
           >
             {popup.text}
           </div>
@@ -390,4 +417,4 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
       </div>
     </div>
   );
-};
+});

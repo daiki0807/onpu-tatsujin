@@ -121,6 +121,7 @@ export const App: React.FC = () => {
   },[bestScores]);
   const [bestStamps, setBestStamps] = useState<Record<string, string>>(loadStamps);
   const [screen, setScreen] = useState<ScreenState>(getInitialScreen);
+  const [gameAttempt,setGameAttempt]=useState(0);
   // たたいて戻ってきたときに、作りかけ・友達からのリズムを元どおり出すための控え
   const [composeDraft, setComposeDraft] = useState<{ initialRhythm: ComposedRhythm; fromFriend?: boolean }>();
   const [wipeScene,setWipeScene]=useState<WipeScene>("curtain");
@@ -324,6 +325,7 @@ export const App: React.FC = () => {
     >
       {screen.name === 'adventure' && <Adventure p={progress} save={setProgress} failed={failed}
         tab={tab} go={handleAdventureTab} play={chart=>startChart(chart,'adventure')}
+        judgeMode={settings.judgeMode} onJudgeMode={changeJudgeMode}
         back={()=>navigate({name:'title'}, 'cancel')} furigana={settings.furigana} toggle={toggleFurigana}/>}
       {screen.name === 'title' && (
         <TitleScreen
@@ -386,6 +388,8 @@ export const App: React.FC = () => {
 
       {screen.name === 'game' && (
         <GameScreen
+          key={gameAttempt}
+          onRestart={()=>setGameAttempt(n=>n+1)}
           pet={progress}
           adventure={screen.returnTo==='adventure'}
           chart={screen.chart}

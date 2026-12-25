@@ -1,3 +1,4 @@
+import { INPUT_DISPATCH_GRACE_SEC, MAX_DISPATCH_GRACE_SEC, PlaybackClock } from '../game/playbackClock';
 import { HANDOFF, handoffStep, roundAt, turnAt } from '../game/responseTiming';
 import { prefersReducedMotion } from '../game/motion';
 import { ChargeBanner } from './ChargeBanner';
@@ -7,7 +8,7 @@ import { BossPhase, TurnGuide } from './Battle';
 import { BossQuizOverlay } from './BossQuizOverlay';
 import { BossQuizQuestion, BossQuizSummary, buildBossQuiz } from '../game/bossQuiz';
 import { guardianOf, judgeFight } from '../game/guardians';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../audio/SoundEngine';
 import { PauseControl, PauseView } from '../audio/PauseControl';
 import { PauseOverlay } from './PauseOverlay';
@@ -25,6 +26,7 @@ interface GameScreenProps {
   onToggleFurigana: () => void;
   onToggleGuide: () => void;
   onBack: () => void;
+  onRestart: () => void;
   onFinish: (result: GameResultData) => void;
   isMobileLayout: boolean;
 }
@@ -37,11 +39,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   onToggleFurigana,
   onToggleGuide,
   onBack,
+  onRestart,
   onFinish,
   isMobileLayout,
 }) => {
   const boss = guardianOf(chart);
   const [intro, setIntro] = useState(!!boss);
+  const [interrupted,setInterrupted]=useState(false);
   const endIntro = useCallback(() => setIntro(false), []);
   const blind = chart.ear === 3;
   const taiko3DRef = useRef<TaikoStage3DHandle>(null);
@@ -71,6 +75,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     new JudgeEngine(chart, settings.tempoScale, {}, settings.judgeMode)
   );
   const engineRef = useRef(initialEngine);
+  const clockRef = useRef<PlaybackClock | null>(null);
   const startAudioSecRef = useRef<number>(0);
   const nextMetronomeBeatRef = useRef<number>(-COUNT_IN_BEATS);
   const finishedRef = useRef<boolean>(false);
@@ -115,7 +120,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const hitTriggeredInPressRef = useRef<boolean>(false);
   const [renderTick, setRenderTick] = useState<number>(0);
 
-  const pxPerBeat = isMobileLayout ? 126 : 180;
+  const denseChart = useMemo(()=>chart.blocks.some(b=>b.kind==='sixteenth_quad'),[chart]);
+  const pxPerBeat = isMobileLayout ? (denseChart ? 144 : 126) : 180;
   const judgeLineX = isMobileLayout ? 64 : 114;
   const pxPerBeatRef = useRef(pxPerBeat);
   pxPerBeatRef.current = pxPerBeat;
@@ -150,6 +156,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     if (intro) return;
     let rafId = 0;
     let schedulerTimer = 0;
+    let playGroup: ReturnType<typeof soundEngine.createScheduleGroup> | undefined;
     let stopMelody: (() => void) | undefined;
     let stopBossBgm: (() => void) | undefined;
     let cancelled = false;
@@ -202,6 +209,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       ]);
       if (cancelled) return;
 
+      const clock = new PlaybackClock(ctx);
+      clockRef.current = clock;
+      playGroup = soundEngine.createScheduleGroup();
       const pause = new PauseControl(ctx, {
         canPause: () => !finishedRef.current && bossPhaseRef.current === 'rhythm',
         mute: (on) => soundEngine.setMuted(on),
@@ -228,34 +238,39 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         );
       }
 
-      schedulerTimer = window.setInterval(() => {
-        if (cancelled || finishedRef.current) return;
+      const schedule = () => {
+        if (cancelled || finishedRef.current || !pause.playing || ctx.state !== 'running') return;
         const nowAudio = soundEngine.currentTime;
-        const lookAheadAudio = nowAudio + 0.12;
+        const lookAheadAudio = nowAudio + 0.5;
 
-        while (true) {
-          const b = nextMetronomeBeatRef.current;
-          if (b >= chart.totalBeats) break;
-          const beatAudioTime = startAudioSecRef.current + b * secPerBeat;
-          if (beatAudioTime > lookAheadAudio) break;
+        playGroup?.schedule(() => {
+          engine.scheduleTeacherAudio(startAudioSecRef.current, nowAudio, lookAheadAudio);
+          while (true) {
+            const b = nextMetronomeBeatRef.current;
+            if (b >= chart.totalBeats) break;
+            const beatAudioTime = startAudioSecRef.current + b * secPerBeat;
+            if (beatAudioTime > lookAheadAudio) break;
 
-          if (beatAudioTime >= nowAudio - 0.03) {
-            const mod = ((b % 4) + 4) % 4;
-            const prep = handoffStep(turnAt(chart, b), b);
-            // 拍の音を追加せず、同じ音声時計のクリックを合図に切り替える。
-            soundEngine.scheduleMetronomeClick(
-              beatAudioTime, prep === undefined ? mod === 0 : prep === HANDOFF.length - 1,
-              settings.metronomeVolume, b < 0 || prep !== undefined
-            );
+            if (beatAudioTime >= nowAudio - 0.03) {
+              const mod = ((b % 4) + 4) % 4;
+              const prep = handoffStep(turnAt(chart, b), b);
+              // 拍の音を追加せず、同じ音声時計のクリックを合図に切り替える。
+              soundEngine.scheduleMetronomeClick(
+                beatAudioTime, prep === undefined ? mod === 0 : prep === HANDOFF.length - 1,
+                settings.metronomeVolume, b < 0 || prep !== undefined
+              );
+            }
+            nextMetronomeBeatRef.current += 1;
           }
-          nextMetronomeBeatRef.current += 1;
-        }
-
-      }, 25);
+        });
+      };
+      schedule();
+      schedulerTimer = window.setInterval(schedule,25);
 
       const endPerformance = () => {
         finishedRef.current = true;
         clearInterval(schedulerTimer);
+        playGroup?.stop();
         stopMelody?.();
         stopBossBgm?.();
         soundEngine.stopHoldTone(false);
@@ -266,14 +281,33 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       // Check each player judgement once, including automatic misses and released holds.
       let resultIndex = 0;
       let cleanRun = true;
+      let trackedVersion=-1;
+      let cachedFight=boss ? judgeFight(boss, engine.targets, false) : undefined;
+      let nonBossFinale=false;
+      let finaleCheckedVersion=-2;
+      let lastFrameMs=performance.now(), graceUntilMs=0, dispatchGrace=INPUT_DISPATCH_GRACE_SEC;
       const tick = () => {
         if (cancelled) return;
+        const frameMs=performance.now(), frameGap=frameMs-lastFrameMs;
+        lastFrameMs=frameMs;
         if (!pause.playing) {
+          dispatchGrace=INPUT_DISPATCH_GRACE_SEC;
+          graceUntilMs=0;
           rafId = requestAnimationFrame(tick);
           return;
         }
-        const nowAudio = soundEngine.currentTime;
-        const elapsedSec = nowAudio - startAudioSecRef.current;
+        // A long freeze is not a performance mistake. Do not turn dropped time into a loss.
+        if(frameGap>450){
+          endPerformance();
+          setIsPressed(false);
+          setInterrupted(true);
+          return;
+        }
+        if(frameGap>65){
+          dispatchGrace=Math.max(dispatchGrace,Math.min(MAX_DISPATCH_GRACE_SEC,(frameGap+40)/1000));
+          graceUntilMs=frameMs+350;
+        } else if(frameMs>=graceUntilMs) dispatchGrace=INPUT_DISPATCH_GRACE_SEC;
+        const elapsedSec = clock.now() - startAudioSecRef.current;
         const beat = elapsedSec / secPerBeat;
 
         // 1. GPU直結：スクロール層とプログレスバーと3Dステージの拍同期をDOM/Ref直接更新（React再描画ゼロ！）
@@ -294,7 +328,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
 
         // 2. 判定更新（状態変化があったフレームだけ軽量更新）
-        const changed = engine.update(elapsedSec);
+        const changed = engine.update(elapsedSec,dispatchGrace);
         let justMissed = false;
         while (resultIndex < engine.targets.length) {
           const note = engine.targets[resultIndex];
@@ -307,17 +341,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           }
           resultIndex++;
         }
+        const judgmentChanged=trackedVersion!==engine.stateVersion;
+        if(judgmentChanged){
+          trackedVersion=engine.stateVersion;
+          if(boss) cachedFight=judgeFight(boss,engine.targets,false);
+        }
         const nearPerfect = cleanRun && engine.combo > 0 && beat >= chart.totalBeats - 4;
-        const finale = boss
-          ? bossPhaseRef.current === 'finisher_firing'
-          : beat >= chart.totalBeats && engine.targets.every(t =>
-              t.isTeacher || (t.status === 'judged' && t.grade !== 'miss')
-            );
+        if (!boss && !nonBossFinale && beat >= chart.totalBeats && finaleCheckedVersion!==engine.stateVersion) {
+          finaleCheckedVersion=engine.stateVersion;
+          nonBossFinale = cleanRun && engine.targets.every(t => t.isTeacher || (t.status === 'judged' && t.grade !== 'miss'));
+        }
+        const finale = boss ? bossPhaseRef.current === 'finisher_firing' : nonBossFinale;
         taiko3DRef.current?.setBeatPhase(Math.max(-COUNT_IN_BEATS, beat), blind ? undefined : cue?.action, finale, nearPerfect, justMissed);
         if (changed) {
           showScore();
-          if (boss && bossPhaseRef.current === 'rhythm') {
-            const cur = judgeFight(boss, engine.targets, false);
+          if (cachedFight && bossPhaseRef.current === 'rhythm') {
+            const cur = cachedFight;
             playNewSkill(cur.skills);
             if (cur.guards > prevGuardsRef.current) {
               prevGuardsRef.current = cur.guards;
@@ -357,8 +396,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
 
         // ボスの攻撃でハートがなくなったら、その場で負け
-        if (boss && !finishedRef.current && bossPhaseRef.current === 'rhythm') {
-          const cur = judgeFight(boss, engine.targets, false);
+        if (cachedFight && !finishedRef.current && bossPhaseRef.current === 'rhythm') {
+          const cur = cachedFight;
           if (cur.damage > prevDamageRef.current) {
             prevDamageRef.current = cur.damage;
             if (!cur.ko) soundEngine.playPlayerHurt();
@@ -403,10 +442,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
 
         if (beat >= chart.totalBeats + (boss ? 3 : 1.2) && !finishedRef.current) {
-          finishedRef.current = true;
-          stopBossBgm?.();
-          soundEngine.stopHoldTone(false);
-          taiko3DRef.current?.setHoldingState(false);
+          endPerformance();
           finishRef.current(engine.buildResultData());
           return;
         }
@@ -431,6 +467,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       document.removeEventListener('visibilitychange', pauseWhenHidden);
       cancelAnimationFrame(rafId);
       clearInterval(schedulerTimer);
+      playGroup?.stop();
+      clockRef.current = null;
       stopMelody?.();
       stopBossBgm?.();
       soundEngine.stopHoldTone(false);
@@ -473,7 +511,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     bossPhaseRef.current = 'finisher_ready';
   }, []);
 
-  const handlePressDown = useCallback(() => {
+  const handlePressDown = useCallback((timeStamp?: number) => {
     if (bossPhaseRef.current === 'quiz' || bossPhaseRef.current === 'finisher_firing') return;
     if (bossPhaseRef.current === 'finisher_ready') {
       if (!charge.tap(performance.now())) return;
@@ -485,29 +523,31 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       soundEngine.playChargeHit(charge.hits,charge.power);
       return;
     }
-    if (finishedRef.current || pauseRef.current?.playing === false) return;
+    if (finishedRef.current || !clockRef.current || pauseRef.current?.playing !== true) return;
     setIsPressed(true);
     hitTriggeredInPressRef.current = false;
 
-    const elapsedSec = soundEngine.currentTime - startAudioSecRef.current;
+    const elapsedSec = clockRef.current.event(timeStamp) - startAudioSecRef.current;
     engineRef.current.handlePressDown(elapsedSec);
     if (!blind && !hitTriggeredInPressRef.current) {
-      laneFxRef.current?.trigger('empty');
+      if(turnAt(chart,elapsedSec/engineRef.current.secPerBeat)?.type!=='prepare' && turnAt(chart,elapsedSec/engineRef.current.secPerBeat)?.type!=='listen') laneFxRef.current?.trigger('empty');
     }
     showInputResult();
-  }, [blind, charge, fireFinisher, showInputResult]);
+  }, [blind, charge, chart, fireFinisher, showInputResult]);
 
-  const handlePressUp = useCallback(() => {
+  const handlePressUp = useCallback((timeStamp?: number) => {
     setIsPressed(false);
     if (bossPhaseRef.current !== 'rhythm' || finishedRef.current) return;
-    if (pauseRef.current?.playing === false) return;
-    const elapsedSec = soundEngine.currentTime - startAudioSecRef.current;
+    if (!clockRef.current || pauseRef.current?.playing !== true) return;
+    const elapsedSec = clockRef.current.event(timeStamp) - startAudioSecRef.current;
     engineRef.current.handlePressUp(elapsedSec);
     showInputResult();
   }, [showInputResult]);
 
   const block=boss && chart.blocks.find(b=>halfBeat>=b.startBeat && halfBeat<b.startBeat+b.durationBeats);
-  const rawFight=boss ? judgeFight(boss,engineRef.current.targets,integerBeat>=chart.totalBeats) : undefined;
+  const ended=integerBeat>=chart.totalBeats;
+  const engine=engineRef.current;
+  const rawFight=useMemo(()=>boss ? judgeFight(boss,engine.targets,ended) : undefined,[boss,engine,engine.stateVersion,ended]);
   const displayedHp = rawFight
     ? landed
       ? 0
@@ -632,7 +672,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       <div className="lane-stage-container">
         {boss && (bossPhase === 'finisher_ready' || bossPhase === 'finisher_firing') && (
           <ChargeBanner name={boss.finish} hits={chargeHits} deadline={charge.deadline}
-            onTap={handlePressDown} firing={bossPhase==='finisher_firing'}/>
+            onTap={()=>handlePressDown()} firing={bossPhase==='finisher_firing'}/>
         )}
         {prep !== undefined && bossPhase === 'rhythm' && (
           <div className="count-in-banner response-count" aria-label={`じゅんび：${HANDOFF[prep]}`}>
@@ -670,11 +710,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           visuals={engineRef.current.visuals}
           targetMap={engineRef.current.targetMap}
           totalBeats={chart.totalBeats}
+          visibleBeat={integerBeat}
           pxPerBeat={pxPerBeat}
           judgeLineX={judgeLineX}
           showGuide={chart.ear ? chart.ear===1 : settings.showGuide}
           isHoldingInput={isPressed}
-          popup={boss && popup?.grade === 'info' ? null : popup}
+          popup={bossPhase!=='rhythm' || (popup?.grade==='info' && activeBanner?.type==='listen') || prep!==undefined || isCountingIn ? null : popup}
           isMobileLayout={isMobileLayout}
           renderTick={renderTick}
         />}
@@ -687,7 +728,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         fight={fight}
         pet={pet}
         peak={engineRef.current.maxCombo}
-        comboCutin={bossPhase === 'rhythm' ? comboCutin : null}
+        comboCutin={!boss && bossPhase === 'rhythm' ? comboCutin : null}
         ref={taiko3DRef}
         onPressDown={handlePressDown}
         onPressUp={handlePressUp}
@@ -695,11 +736,18 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         preparing={prep !== undefined}
         isListenTurn={activeBanner?.type === 'listen' && !isCountingIn}
         onIntroEnd={intro ? endIntro : undefined}
-        inputDisabled={intro || pauseView !== 'playing' || bossPhase === 'quiz' || bossPhase === 'finisher_firing'}
+        inputDisabled={intro || interrupted || pauseView !== 'playing' || bossPhase === 'quiz' || bossPhase === 'finisher_firing'}
         finisherCharging={bossPhase === 'finisher_ready'}
       />
 
-      {pauseView !== 'playing' && (
+      {interrupted && <div className="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="lag-stop-title">
+        <div className="pause-card"><h2 id="lag-stop-title">いったん ストップ！</h2>
+          <p>画面が止まったので、今回は まけには しないよ。</p>
+          <button type="button" className="pause-resume" autoFocus onClick={()=>{stopPlaybackRef.current();onRestart();}}><GameIcon name="retry"/> もういちど</button>
+          <button type="button" className="pause-quit" onClick={()=>{stopPlaybackRef.current();onBack();}}>もどる</button>
+        </div>
+      </div>}
+      {!interrupted && pauseView !== 'playing' && (
         <PauseOverlay
           view={pauseView}
           onResume={() => void pauseRef.current?.resume(engineRef.current.secPerBeat * 1000)}

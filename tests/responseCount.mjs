@@ -40,7 +40,7 @@ for(const chart of charts){
     assert.deepEqual(bar(play),bar(listen));
     for(const tempo of [1,.8]){
       const e=new JudgeEngine(chart,tempo),spb=e.secPerBeat;
-      for(const offset of [0,1,2,3,3.6,3.99]){
+      for(const offset of [0,1,2,3,3.6,3.9]){
         const beat=prep.startBeat+offset;
         assert.equal(handoffStep(turnAt(chart,beat),beat),Math.floor(offset));
         e.handlePressDown(beat*spb);
@@ -54,6 +54,23 @@ for(const chart of charts){
       if(first.action==='hold')e.handlePressUp(down+first.durationBeats*spb);
       if(first.action==='rest')e.update(down+first.durationBeats*spb);
       assert.equal(first.grade,'perfect',chart.id+' downbeat');
+      for(const early of [.00023,.019,.02,.0201,.03]){
+        const edge=new JudgeEngine(chart,tempo);
+        const note=edge.targets.find(t=>!t.isTeacher && t.startBeat===play.startBeat);
+        edge.handlePressDown(down-early);
+        const accepts=early<=.02 && note.action!=='rest';
+        assert.equal(note.status,accepts?(note.action==='hold'?'holding':'judged'):'pending');
+        if(accepts){
+          if(note.action==='hold')edge.handlePressUp(down+note.durationBeats*spb);
+          assert.equal(note.grade,'perfect');
+        } else {
+          assert.equal(edge.score,0);
+          if(note.action==='rest'){
+            edge.handlePressDown(down);
+            assert.equal(note.grade,'miss','rest penalty only from actual downbeat');
+          }
+        }
+      }
     }
   }
 }

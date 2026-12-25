@@ -39,8 +39,8 @@ export interface TaikoStage3DHandle {
 
 interface TaikoStage3DProps {
   fight?: BattleState;
-  onPressDown: () => void;
-  onPressUp: () => void;
+  onPressDown: (timeStamp?:number) => void;
+  onPressUp: (timeStamp?:number) => void;
   isMobileLayout: boolean;
   pet: import('../game/adventure').Progress;
   peak: number;
@@ -237,7 +237,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         e.preventDefault();
         if (e.repeat || activeKeys.current.has(e.code)) return;
         activeKeys.current.add(e.code);
-        onPressDown();
+        onPressDown(e.timeStamp);
       };
       const handleKeyUp = (e: KeyboardEvent) => {
         if (!VALID_KEYS.has(e.code)) return;
@@ -245,7 +245,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         if (inputDisabledRef.current || !wasActive) return;
         e.preventDefault();
         if (activeKeys.current.size === 0 && activePointers.current.size === 0) {
-          onPressUp();
+          onPressUp(e.timeStamp);
         }
       };
       window.addEventListener('keydown', handleKeyDown);
@@ -261,9 +261,11 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       const container = containerRef.current;
       if (!container) return;
 
+      const darkShrine = fight?.guardian.model === 'kaguraou';
+      const mobileHeavy = darkShrine && !!window.matchMedia?.('(pointer: coarse)').matches;
       let renderer: THREE.WebGLRenderer;
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: mobileHeavy ? 'high-performance' : 'default' });
       } catch {
         setWebglFailed(true);
         return;
@@ -271,6 +273,9 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
 
       prepareRenderer(renderer);
       const governor = new QualityGovernor();
+      // High-density touch screens keep 3D PBR materials and antialiasing. Avoid
+      // the extra shadow pass and multiple mirrored objects until needed.
+      if(mobileHeavy) governor.tier=Math.max(2,governor.tier);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TIERS[governor.tier].ratio));
       renderer.setSize(container.clientWidth || 640, container.clientHeight || 300);
       container.innerHTML = '';
@@ -282,7 +287,6 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       const height = container.clientHeight || 300;
       const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.1, 100);
       scene.add(camera);
-      const darkShrine = fight?.guardian.model === 'kaguraou';
       const surroundings = festivalEnvironment(renderer,darkShrine);
       scene.environment = surroundings.texture;
       scene.environmentIntensity = .62;
@@ -292,7 +296,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       const boss=fight ? addGuardian(camera,fight.guardian.model,surroundings.texture,()=>setModelFailed(true)) : undefined;
       const formBeat=fight?.guardian.formBeat;
       let entrance=boss && introRange && inIntro.current ? makeEntrance(fight!.guardian.model,boss.actor,()=>setModelReady(true)) : undefined;
-      let warmed = false;
+      let warmed = false, battleCompiled=false, warmDrawn=false;
       const finisher = fight ? makeFinisherFx(camera, fight.guardian.model) : undefined;
       const reduced = prefersReducedMotion();
       let impact = pendingImpact.current;
@@ -335,16 +339,18 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       // ボス戦では反対側から当て、ボスの影が太鼓の革にかからないようにする
       dirLight.position.set(boss ? -4 : 4, 8, 5);
       castKeyShadow(dirLight, 4.4);
+      if(mobileHeavy)dirLight.castShadow=false; // do not compile shadow-sampling variants on this budget
       scene.add(dirLight);
+      const effectiveTier=()=>mobileHeavy ? Math.max(2,governor.tier) : governor.tier;
       const applyTier = () => {
-        const tier = TIERS[governor.tier];
+        const level=effectiveTier(),tier = TIERS[level];
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, tier.ratio));
         // 影の計算だけを止める。光の構成は変えないので、材質の作り直しは起きない
         dirLight.shadow.autoUpdate = tier.shadow;
         dirLight.shadow.needsUpdate = tier.shadow;
         dirLight.shadow.intensity = tier.shadow ? 1 : 0;
-        boss?.detail(governor.tier);
-        bunny.detail(governor.tier);
+        boss?.detail(level);
+        bunny.detail(level);
       };
       applyTier();
 
@@ -567,13 +573,13 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
 
       const spawnBurst = ({ color, count, ringColor, side, power, rolling, accent }: Burst) => {
         const x = side * STRIKE_X;
-        if(accent && governor.tier<3) accents?.hit(x,accent,animState.current.combo);
+        if(accent && effectiveTier()<3) accents?.hit(x,accent,animState.current.combo);
         if(!reduced) ripples.emit(ringColor, x * .35, .815, 0, accent==='release'?3.1:2.5, accent ? .38 : .5, .85 * power);
         if (side) {
           // 当たった一点の閃き。画面全体は光らせず、長押しの連打中はまたたかないよう出さない
           const perfect = power === 1 && !rolling;
           drum.hit(x, 0, rolling ? 0x2a2008 : color, reduced ? .45*power : perfect ? 1.28 : power);
-          if (perfect && !reduced && governor.tier < 3) {
+          if (perfect && !reduced && effectiveTier() < 3) {
             // Let a gold crown break from the vibrating head before the softer embers.
             for (let i=0;i<8;i++) {
               const a=(i+.5)*Math.PI/4;
@@ -627,9 +633,21 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         if (entrance && introRange) {
           if (inIntro.current) {
             if (!warmed && boss!.actor.loaded()) {
-              // 演奏の場面も先に1回描き、登場が終わった瞬間のカクつきを防ぐ
+              // Warm the battle pose before the entrance moves the lion to its own scene.
               warmed = true;
-              renderer.render(scene, camera);
+              if (darkShrine) {
+                boss!.pose(-4,undefined,-1000,false,false);
+                if(!mobileHeavy){withShadow(boss!.actor.root);bossShaded=true;}
+                venue.update(now,0,effectiveTier());
+                // Issue compilation before the entrance clock starts; this avoids
+                // a synchronous program compile during the lion's first drum hit.
+                renderer.compileAsync(scene,camera).then(()=>{battleCompiled=true;},()=>{battleCompiled=true;});
+              }else renderer.render(scene, camera);
+            }
+            if(darkShrine && warmed && !warmDrawn){
+              if(!battleCompiled)return;
+              renderer.render(scene,camera);warmDrawn=true;
+              return;
             }
             const t = introRange.still || !introClock.current ? introRange.from
               : Math.min(introRange.to, (performance.now() - introClock.current) / 1000);
@@ -675,14 +693,14 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
           bunny.triggerStrike(g);
         }
         if (reduced) s.pendingFireworks=0;
-        else if (governor.tier >= 2) s.pendingFireworks=Math.min(1,s.pendingFireworks);
+        else if (effectiveTier() >= 2) s.pendingFireworks=Math.min(1,s.pendingFireworks);
         while (s.pendingFireworks > 0) {
           s.pendingFireworks -= 1;
           spawnFirework();
         }
 
         // 30コンボ達成時は定期的に夜空に3D打ち上げ花火！
-        const isFever = !reduced && s.combo >= 30 && governor.tier < 3;
+        const isFever = !reduced && s.combo >= 30 && effectiveTier() < 3;
         if (isFever) {
           feverFireworkTimer += dt;
           if (feverFireworkTimer > 1.05) {
@@ -800,18 +818,20 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         if (boss) {
           if (!bossShaded && boss.actor.loaded()) {
             bossShaded = true;
-            withShadow(boss.actor.root);
+            // Projected contact shadows stay under both characters. On mobile
+            // the backplate/normal-map shading is sufficient to keep the lion dimensional.
+            if (!mobileHeavy) withShadow(boss.actor.root);
           }
           bossGround.place(boss.foot(bossFoot), boss.size(), 3);
         }
 
         // 5. 革の震え・波紋・火花
-        accents?.update(dt,s.playerHold,governor.tier);
+        accents?.update(dt,s.playerHold,effectiveTier());
         drum.update(dt);
         ripples.update(dt);
         sparks.update(dt);
         fireworks.update(dt);
-        venue.update(now,s.peak,governor.tier);
+        venue.update(now,s.peak,effectiveTier());
         renderer.render(scene, camera);
       };
 
@@ -856,7 +876,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         // ignore
       }
       activePointers.current.add(e.pointerId);
-      onPressDown();
+      onPressDown(e.timeStamp);
     };
 
     const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -864,7 +884,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       if (inputDisabledRef.current || !wasActive) return;
       e.preventDefault();
       if (activePointers.current.size === 0 && activeKeys.current.size === 0) {
-        onPressUp();
+        onPressUp(e.timeStamp);
       }
     };
 

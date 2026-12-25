@@ -51,6 +51,7 @@ export interface Actor {
   drum?: THREE.Group;
   environment?: THREE.Texture;
   loaded(): boolean;
+  propsReady?(): boolean;
   express(blink: number, focus: number, surprise: number, shout: number): void;
 }
 
@@ -113,6 +114,7 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
     textures.clear();
   }
   const drum=model==='kaguraou' ? new THREE.Group() : undefined;
+  let drumDone=!drum;
   if(drum) {
     camera.add(drum);
     drum.visible=false;
@@ -122,8 +124,8 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
         scene.traverse(o=>{ if(o instanceof THREE.Mesh){o.geometry.dispose(); for(const m of [o.material].flat())m.dispose();} });
         disposeMaps();return;
       }
-      drum.add(scene);
-    }, undefined, ()=>{/* The lion can still demonstrate every beat without the prop. */});
+      drum.add(scene); drumDone=true;
+    }, undefined, ()=>{ drumDone=true; /* The lion can still demonstrate every beat without the prop. */ });
   }
   new GLTFLoader().load(
     guardianModelUrl(model),
@@ -218,6 +220,7 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
   const actor: Actor = {
     root, parts, drum, environment:surroundings,
     loaded: () => Boolean(face),
+    propsReady: () => drumDone,
     express: (blink, focus, surprise, shout) => animateFace?.(blink, focus, surprise, shout),
   };
 

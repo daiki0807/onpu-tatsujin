@@ -107,7 +107,11 @@ class SfxBank {
 
       src.connect(gain);
       gain.connect(dest);
-      if (onEnded) src.onended = onEnded;
+      src.onended = () => {
+        // Finished samples must not leave an ever-growing connected graph.
+        src.onended = null;
+        try { onEnded?.(); } finally { src.disconnect(); gain.disconnect(); }
+      };
       src.start(startAt);
 
       if (opts.maxDuration && opts.maxDuration > 0.04) {

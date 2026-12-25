@@ -62,13 +62,13 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
   scene.add(hemi,key,rim,point);
 
   let closed=false, stageDone=false, entered=false, announced=false;
+  let compiling=false,compiled=false,firstFrame=false;
   let act:((t:number)=>void)|undefined;
   let home:THREE.Object3D|null=null;
   const rest:{o:THREE.Object3D;p:THREE.Vector3;r:THREE.Euler;s:THREE.Vector3;v:boolean}[]=[];
   const aspectFix={value:1};
 
   if(model==='kaguraou'){
-    stageDone=true;
     scene.environment=actor.environment ?? null;
     scene.environmentIntensity=.71;
   }else new GLTFLoader().load(new URL('stage-'+model+'.glb',document.baseURI).href,({scene:loaded})=>{
@@ -144,7 +144,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
     // 関節の元の姿を覚えておき、毎コマそこから動かす（演奏に戻るときも元に戻す）
     actor.root.traverse(o=>{ if(o!==actor.root) rest.push({o,p:o.position.clone(),r:o.rotation.clone(),s:o.scale.clone(),v:o.visible}); });
     scene.add(actor.root);
-    if(actor.drum){scene.add(actor.drum); actor.drum.visible=true; actor.drum.position.set(0,0,0); actor.drum.rotation.set(0,0,0); actor.drum.scale.setScalar(1);}
+    if(actor.drum){scene.add(actor.drum); actor.drum.visible=actor.drum.children.length>0; actor.drum.position.set(0,0,0); actor.drum.rotation.set(0,0,0); actor.drum.scale.setScalar(1);}
     reset();
     act=acts[model](stage);
   }
@@ -154,7 +154,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
     /** 部品がそろったら、止まった1コマ目を描いてから onReady を呼ぶ（始まりのカクつき防止）。 */
     update(t:number,aspect:number,still:boolean,renderer:THREE.WebGLRenderer) {
       if(closed || !actor.loaded()) return;
-      if(!entered) { if(!stageDone) return; enter(); }
+      if(!entered) { if(!stageDone && !(model==='kaguraou' && actor.propsReady?.())) return; enter(); }
       reset();
       const L=stage.light;
       L.level=1; L.key=1; L.rim=1; L.glow=0; L.sky=1;
@@ -197,9 +197,33 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
       camera.projectionMatrix.elements[8]=-shot.s*(1-tall);
       camera.projectionMatrix.elements[9]=-shot.s*.62*tall;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-      if(!announced) { announced=true; renderer.compile(scene,camera); renderer.render(scene,camera); settle(renderer); onReady(); }
+      if(!announced) {
+        if(model==='kaguraou'){
+          // Keep the loading UI alive until both shader compilation and the
+          // actual texture upload are finished. Do not run down the intro clock.
+          if(!compiling){
+            compiling=true;
+            renderer.compileAsync(scene,camera).then(()=>{if(!closed)compiled=true;},()=>{if(!closed)compiled=true;});
+            return;
+          }
+          if(!compiled)return;
+          if(!firstFrame){
+            renderer.render(scene,camera);settle(renderer);firstFrame=true;
+            return; // no duplicate draw and signal readiness on the next frame
+          }
+          announced=true;onReady();
+        }else{
+          announced=true; renderer.compile(scene,camera); renderer.render(scene,camera); settle(renderer); onReady();
+        }
+      }
     },
-    render(renderer:THREE.WebGLRenderer) { if(entered) renderer.render(scene,camera); else renderer.clear(); },
+    render(renderer:THREE.WebGLRenderer) {
+      if(model==='kaguraou' && !announced){
+        if(!firstFrame)renderer.clear();
+        return;
+      }
+      if(entered) renderer.render(scene,camera); else renderer.clear();
+    },
     leave() {
       if(!entered || !home) return;
       reset();

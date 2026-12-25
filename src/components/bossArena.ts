@@ -464,7 +464,7 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
         for (const f of ticks) f(t);
         shared.flicker.value = .92 + .06 * Math.sin(t * 7.3) + .05 * Math.sin(t * 12.1 + 1);
       }
-      for (const mesh of reflections) mesh.visible = tier < 3;
+      for (const mesh of reflections) mesh.visible = tier < (model==='kaguraou' ? 2 : 3);
       embers.visible = tier < 3 && !still;
       mists[2].visible = tier < 2;
     },

@@ -15,21 +15,18 @@ import {
   VisualNoteItem,
 } from '../types/music';
 
-function getJudgeWindows(mode: JudgeMode) {
-  if (mode === 'normal') {
-    return {
-      perfectSec: 0.095,
-      goodSec: 0.175,
-      restMarginSec: 0.105,
-      holdCompleteRatio: 0.72,
-    };
-  }
-  // デフォルト「やさしい」：小学生がタッチやスピーカー遅延でも気持ちよく叩ける広い判定
+const EPSILON = 1e-8;
+const OPENING_ANTICIPATION_SEC = .02;
+const HOLD_GOOD_RATIO = .8;
+const HOLD_PERFECT_RATIO = .9;
+
+export function getJudgeWindows(mode: JudgeMode, spacingSec = Infinity, holdDurationSec = Infinity) {
+  // A dense rhythm has less room between strikes. The windows must not overlap,
+  // even if a preceding note was missed or the same pad was struck twice.
+  const easy = mode !== 'normal';
   return {
-    perfectSec: 0.14,
-    goodSec: 0.245,
-    restMarginSec: 0.135,
-    holdCompleteRatio: 0.58,
+    perfectSec: Math.min(easy ? .14 : .095, spacingSec * (easy ? .33 : .26), holdDurationSec * .09),
+    goodSec: Math.min(easy ? .245 : .175, spacingSec * (easy ? .49 : .45), holdDurationSec * .18),
   };
 }
 
@@ -182,7 +179,13 @@ export class JudgeEngine {
   public effectiveBpm: number;
   public secPerBeat: number;
   public judgeMode: JudgeMode;
-  private windows: ReturnType<typeof getJudgeWindows>;
+  private playerTargets: RuntimeTarget[];
+  private windows = new Map<string, ReturnType<typeof getJudgeWindows>>();
+  private restDeadlines = new Map<string, number>();
+  private teacherNotes: RuntimeTarget[];
+  private teacherAudioIndex = 0;
+  private teacherAudioScheduled = false;
+  private activeHold: RuntimeTarget | undefined;
   private callbacks: JudgeVisualCallbacks;
 
   public score = 0;
@@ -203,13 +206,31 @@ export class JudgeEngine {
     this.effectiveBpm = chart.bpm * tempoScale;
     this.secPerBeat = 60 / this.effectiveBpm;
     this.judgeMode = judgeMode;
-    this.windows = getJudgeWindows(judgeMode);
     this.callbacks = callbacks;
 
     const expanded = expandChartBlocks(chart.blocks);
     this.visuals = expanded.visuals;
     this.targets = expanded.targets;
     this.targetMap = new Map(this.targets.map((t) => [t.id, t]));
+    this.playerTargets = this.targets.filter(t=>!t.isTeacher).sort((a,b)=>a.startBeat-b.startBeat);
+    this.teacherNotes = this.targets.filter(t=>t.isTeacher && t.action!=='rest').sort((a,b)=>a.startBeat-b.startBeat);
+
+    for (const [i,t] of this.playerTargets.entries()) {
+      const prev=this.playerTargets[i-1], next=this.playerTargets[i+1];
+      const spacing = Math.min(prev ? t.startBeat-prev.startBeat : Infinity,
+        next ? next.startBeat-t.startBeat : Infinity,t.durationBeats)*this.secPerBeat;
+      this.windows.set(t.id,getJudgeWindows(judgeMode,spacing,t.action==='hold'?t.durationBeats*this.secPerBeat:Infinity));
+    }
+    for (const [i,t] of this.playerTargets.entries()) {
+      if (t.action!=='rest') continue;
+      const next=this.playerTargets[i+1];
+      const end=t.startBeat+t.durationBeats;
+      // 前の休符が、次の音符に許された早めの入力を失敗扱いしない。
+      const endSec=end*this.secPerBeat-
+        (next && next.action!=='rest' && Math.abs(next.startBeat-end)<EPSILON
+          ? this.windows.get(next.id)!.goodSec : 0);
+      this.restDeadlines.set(t.id,endSec);
+    }
   }
 
   private pushPopup(text: string, grade: JudgementGrade | 'info', sec: number): void {
@@ -247,121 +268,164 @@ export class JudgeEngine {
     this.pushPopup(label, grade, sec);
   }
 
-  /** 太鼓パッドまたはキーが押された瞬間 */
+  /** 音声時計で先生のお手本を予約。描画処理からは発音しない。 */
+  public scheduleTeacherAudio(startAudioSec:number, nowAudioSec:number, lookAheadAudioSec:number):void {
+    this.teacherAudioScheduled=true;
+    while(this.teacherAudioIndex<this.teacherNotes.length){
+      const t=this.teacherNotes[this.teacherAudioIndex];
+      const at=startAudioSec+t.startBeat*this.secPerBeat;
+      if(at>lookAheadAudioSec+EPSILON) break;
+      this.teacherAudioIndex++;
+      // 古くなったお手本をまとめて今鳴らすと、違うリズムを教えてしまう。
+      if(at<nowAudioSec-.03) continue;
+      if(t.action==='hold') soundEngine.playScheduledHoldDemo(at,t.durationBeats*this.secPerBeat*.94);
+      else soundEngine.playTaikoDon(at,true);
+    }
+  }
+
+  /** 太鼓パッドまたはキーが押された瞬間。時刻は音が聞こえる位置に換算済み。 */
   public handlePressDown(elapsedSec: number): void {
-    // 準備小節は拍を一緒にたたいてもよい。早押し判定や次の休符のダメージにはしない。
-    if (turnAt(this.chart, elapsedSec / this.secPerBeat + 1e-9)?.type === 'prepare') {
-      soundEngine.playTaikoDon();
-      this.callbacks.onHit?.('neutral');
+    if (!Number.isFinite(elapsedSec)) return;
+    const turn=turnAt(this.chart,elapsedSec/this.secPerBeat+EPSILON);
+    const outsidePlay=(this.chart.banners?.length && turn?.type!=='play') || elapsedSec<0;
+    let opening:RuntimeTarget|undefined;
+    if(outsidePlay){
+      const firstBeat=turn?.type==='prepare' && turnAt(this.chart,turn.endBeat)?.type==='play'
+        ? turn.endBeat : !this.chart.banners?.length && elapsedSec<0 ? 0 : undefined;
+      // A nearly on-time first strike must not be swallowed by the final
+      // fraction of the countdown. The four cue clicks themselves stay unscored.
+      if(firstBeat!==undefined && firstBeat*this.secPerBeat-elapsedSec<=OPENING_ANTICIPATION_SEC+EPSILON)
+        opening=this.playerTargets.find(t=>t.startBeat===firstBeat && t.action!=='rest');
+      if(!opening){
+        soundEngine.playTaikoDon();
+        this.callbacks.onHit?.('neutral');
+        return;
+      }
+    }
+
+    let target: RuntimeTarget | undefined;
+    let closestDiff=Infinity;
+    // A judged target still owns its time window. A second strike there must
+    // never be reassigned to a different note.
+    for(const t of this.playerTargets){
+      if(t.action==='rest'||(opening&&t!==opening)) continue;
+      const diff=Math.abs(elapsedSec-t.startBeat*this.secPerBeat);
+      if(diff<closestDiff && diff<=this.windows.get(t.id)!.goodSec+EPSILON){
+        closestDiff=diff;
+        target=t;
+      }
+    }
+
+    if(target?.status==='pending'){
+      if(this.activeHold) this.finishHold(this.activeHold,elapsedSec);
+      this.settleBeforeInput(target,elapsedSec);
+      const perfect=closestDiff<=this.windows.get(target.id)!.perfectSec+EPSILON;
+      const grade=perfect?'perfect':'good';
+      if (target.action==='tap') {
+        soundEngine.playTaikoDon();
+        if(perfect) soundEngine.playPerfectSparkle(this.combo+1);
+        this.callbacks.onHit?.(grade);
+        const relation=elapsedSec<target.startBeat*this.secPerBeat?'少しはやい':'少しおそい';
+        this.recordResult(target,grade,perfect?'バッチリ！◎':'いいね！○（'+relation+'）',elapsedSec);
+      } else {
+        target.status='holding';
+        target.holdStartedAtSec=elapsedSec;
+        target.holdProgress=.08;
+        target.grade=grade;
+        this.activeHold=target;
+        soundEngine.startHoldTone(false);
+        this.callbacks.onHit?.(grade);
+        this.callbacks.onHoldStateChange?.(true);
+        this.pushPopup('ながおし中…','info',elapsedSec);
+      }
       return;
     }
-    // 1. 受付範囲にある未判定の tap / hold のうち、いちばん早いものに当てる。
-    //    「最も近いもの」だと、端末の音の遅れで一定に遅れたとき、細かい音符が1つずつ
-    //    先の音に当たり、最初の1音が必ず取り残される。
-    let bestTarget: RuntimeTarget | null = null;
-    let bestDiff = Infinity;
 
-    for (const t of this.targets) {
-      if (t.isTeacher || t.status !== 'pending' || t.action === 'rest') continue;
-      const noteSec = t.startBeat * this.secPerBeat;
-      const diff = Math.abs(elapsedSec - noteSec);
-      if (diff <= this.windows.goodSec) {
-        bestDiff = diff;
-        bestTarget = t;
-        break;
-      }
-    }
-
-    if (bestTarget) {
-      if (bestTarget.action === 'tap') {
-        soundEngine.playTaikoDon();
-        if (bestDiff <= this.windows.perfectSec) {
-          soundEngine.playPerfectSparkle(this.combo+1);
-          this.callbacks.onHit?.('perfect');
-          this.recordResult(bestTarget, 'perfect', 'バッチリ！◎', elapsedSec);
-        } else {
-          this.callbacks.onHit?.('good');
-          this.recordResult(bestTarget, 'good', 'いいね！○', elapsedSec);
+    if(!target && !outsidePlay){
+      for(const t of this.playerTargets){
+        if(t.action!=='rest'||t.status!=='pending') continue;
+        const start=t.startBeat*this.secPerBeat;
+        const deadline=this.restDeadlines.get(t.id)!;
+        if(elapsedSec>=start-EPSILON && elapsedSec<deadline-EPSILON){
+          this.settleBeforeInput(t,elapsedSec);
+          soundEngine.playRestOops();
+          this.callbacks.onRestOops?.();
+          this.recordResult(t,'miss','おやすみ中！',elapsedSec);
+          return;
         }
-        return;
       }
-
-      if (bestTarget.action === 'hold') {
-        bestTarget.status = 'holding';
-        bestTarget.holdStartedAtSec = elapsedSec;
-        bestTarget.holdProgress = 0.08;
-        bestTarget.grade = bestDiff <= this.windows.perfectSec ? 'perfect' : 'good';
-        soundEngine.startHoldTone(false);
-        this.callbacks.onHit?.(bestTarget.grade);
-        this.callbacks.onHoldStateChange?.(true);
-        this.pushPopup('ながおし中…', 'info', elapsedSec);
-        return;
+      const pending=this.playerTargets.filter(t=>t.action!=='rest' && t.status==='pending'
+        && (!turn || (t.startBeat>=turn.startBeat && t.startBeat<turn.endBeat)));
+      let nearby:RuntimeTarget|undefined, nearest=.35;
+      for(const t of pending){
+        const diff=Math.abs(elapsedSec-t.startBeat*this.secPerBeat);
+        if(diff<nearest){nearby=t;nearest=diff}
       }
+      if(nearby) this.pushPopup(elapsedSec<nearby.startBeat*this.secPerBeat?'はやいよ！':'おそいよ！','info',elapsedSec);
     }
-
-    // 2. 音符にヒットしなかった場合、休符の「お休み監視区間」内での誤タップか確認
-    for (const t of this.targets) {
-      if (t.isTeacher || t.status !== 'pending' || t.action !== 'rest') continue;
-      const restStart = t.startBeat * this.secPerBeat;
-      const restEnd = (t.startBeat + t.durationBeats) * this.secPerBeat;
-      const dur = restEnd - restStart;
-      // 前後の音符タップを巻き込まない広いセーフティマージン
-      const margin = Math.min(this.windows.restMarginSec, dur * 0.34);
-
-      // An on-beat strike during a boss rest is a failed guard, too.
-      const guardStart = guardianOf(this.chart) ? restStart - .08 : restStart + margin;
-      if (elapsedSec >= guardStart && elapsedSec <= restEnd - margin) {
-        soundEngine.playRestOops();
-        this.callbacks.onRestOops?.();
-        this.recordResult(t, 'miss', 'おやすみ中！', elapsedSec);
-        return;
-      }
-    }
-
-    // 3. 空振りタップ（カウントイン中や空き時間）でも太鼓音＆バチ動きは気持ちよく反応
     soundEngine.playTaikoDon();
     this.callbacks.onHit?.('neutral');
   }
 
+  private finishHold(t:RuntimeTarget,elapsedSec:number):void {
+    const started=t.holdStartedAtSec??t.startBeat*this.secPerBeat;
+    const held=Math.min(t.durationBeats,Math.max(0,(Math.min(elapsedSec,(t.startBeat+t.durationBeats)*this.secPerBeat)-started)/this.secPerBeat));
+    t.heldBeats=held;
+    const ratio=held/t.durationBeats;
+    t.holdProgress=Math.min(1,ratio);
+    if(this.activeHold===t) this.activeHold=undefined;
+    this.callbacks.onHoldStateChange?.(false);
+    if(ratio+EPSILON>=HOLD_GOOD_RATIO){
+      soundEngine.stopHoldTone(true);
+      soundEngine.playPerfectSparkle(this.combo+1,true);
+      this.callbacks.onHoldComplete?.();
+      const perfect=t.grade==='perfect' && ratio+EPSILON>=HOLD_PERFECT_RATIO;
+      this.recordResult(t,perfect?'perfect':'good',perfect?'バッチリのばせた！◎':'のばせた！○',elapsedSec);
+    } else {
+      soundEngine.stopHoldTone(false);
+      this.recordResult(t,'miss','もっと のばそう！',elapsedSec);
+    }
+  }
+
   /** 太鼓パッドまたはキーが離された瞬間 */
   public handlePressUp(elapsedSec: number): void {
-    for (const t of this.targets) {
-      if (t.isTeacher || t.status !== 'holding') continue;
+    if(this.activeHold && Number.isFinite(elapsedSec)) this.finishHold(this.activeHold,elapsedSec);
+  }
 
-      const startSec = t.startBeat * this.secPerBeat;
-      const durSec = t.durationBeats * this.secPerBeat;
-      t.heldBeats = Math.max(0,(Math.min(elapsedSec,startSec+durSec) - (t.holdStartedAtSec ?? startSec))/this.secPerBeat);
-      const heldRatio = Math.max(0, (elapsedSec - startSec) / durSec);
-
-      this.callbacks.onHoldStateChange?.(false);
-
-      if (heldRatio >= this.windows.holdCompleteRatio) {
-        t.holdProgress = 1;
-        soundEngine.stopHoldTone(true);
-        soundEngine.playPerfectSparkle(this.combo+1,true);
-        this.callbacks.onHoldComplete?.();
-        const finalGrade = t.grade ?? 'perfect';
-        this.recordResult(
-          t,
-          finalGrade,
-          finalGrade === 'perfect' ? 'のばせた！◎' : 'のばせた！○',
-          elapsedSec
-        );
-      } else {
-        t.holdProgress = Math.min(1, heldRatio);
-        soundEngine.stopHoldTone(false);
-        if (heldRatio >= 0.2) {
-          this.recordResult(t, 'good', 'もうすこしのばそう！○', elapsedSec);
-        } else {
-          this.recordResult(t, 'miss', 'ながおししてみよう！', elapsedSec);
-        }
+  private settlePending(t:RuntimeTarget, finalizedSec:number, elapsedSec:number):boolean {
+    if(t.status!=='pending') return false;
+    if(t.action==='rest'){
+      if(finalizedSec+EPSILON>=this.restDeadlines.get(t.id)!){
+        this.callbacks.onRestSuccess?.();
+        this.recordResult(t,'perfect','うん！◎',elapsedSec);
+        return true;
       }
+    } else if(finalizedSec>t.startBeat*this.secPerBeat+this.windows.get(t.id)!.goodSec+EPSILON){
+      this.recordResult(t,'miss','ドンマイ！',elapsedSec);
+      return true;
+    }
+    return false;
+  }
+
+  private settleBeforeInput(target:RuntimeTarget, elapsedSec:number):void {
+    // Native input events are delivered in input order. A later input can
+    // settle an already missed earlier note without waiting on a drawing frame.
+    // This preserves combo order even when expiry grace overlaps the next beat.
+    const turn = turnAt(this.chart,target.startBeat);
+    for(const t of this.playerTargets){
+      if(t.startBeat>=target.startBeat) break;
+      if(turn && t.startBeat<turn.startBeat) continue;
+      this.settlePending(t,elapsedSec,elapsedSec);
     }
   }
 
   /** 毎フレームの進行更新（お手本自動再生・長押し満了・休符通過成功・見逃し判定） */
-  public update(elapsedSec: number): boolean {
+  public update(elapsedSec: number, expirationGraceSec = 0): boolean {
     const currentBeat = elapsedSec / this.secPerBeat;
+    // Native input timestamps may be delivered after a drawing frame. Wait a
+    // little before finalizing automatic judgements, without moving note times.
+    const grace=Math.max(0,Math.min(.25,expirationGraceSec));
+    const finalizedSec=elapsedSec-grace;
     let needsVisualRefresh = false;
 
     for (const t of this.targets) {
@@ -375,14 +439,14 @@ export class JudgeEngine {
           t.demoTriggered = true;
           t.status = 'judged';
           t.grade = 'perfect';
-          soundEngine.playTaikoDon(undefined, true);
+          if(!this.teacherAudioScheduled) soundEngine.playTaikoDon(undefined, true);
           this.callbacks.onHit?.('neutral');
           needsVisualRefresh = true;
         } else if (t.action === 'hold') {
           if (!t.demoTriggered && currentBeat >= t.startBeat) {
             t.demoTriggered = true;
             t.status = 'holding';
-            soundEngine.playScheduledHoldDemo(soundEngine.currentTime, durSec * 0.94);
+            if(!this.teacherAudioScheduled) soundEngine.playScheduledHoldDemo(soundEngine.currentTime, durSec * 0.94);
             this.callbacks.onHit?.('neutral');
             this.callbacks.onHoldStateChange?.(true, true);
             needsVisualRefresh = true;
@@ -410,45 +474,13 @@ export class JudgeEngine {
 
       // --- プレイヤーの長押し満了チェック ---
       if (t.status === 'holding') {
-        t.holdProgress = Math.min(1, Math.max(0, (elapsedSec - startSec) / durSec));
-        needsVisualRefresh = true;
-        if (elapsedSec >= endSec) {
-          t.heldBeats = Math.max(0,(endSec - (t.holdStartedAtSec ?? startSec))/this.secPerBeat);
-          t.holdProgress = 1;
-          soundEngine.stopHoldTone(true);
-          soundEngine.playPerfectSparkle(this.combo+1,true);
-          this.callbacks.onHoldComplete?.();
-          this.callbacks.onHoldStateChange?.(false);
-          const finalGrade = t.grade ?? 'perfect';
-          this.recordResult(
-            t,
-            finalGrade,
-            finalGrade === 'perfect' ? 'バッチリのばせた！◎' : 'のばせた！○',
-            elapsedSec
-          );
-        }
+        t.holdProgress=Math.min(1,Math.max(0,(elapsedSec-(t.holdStartedAtSec??startSec))/durSec));
+        needsVisualRefresh=true;
+        if(finalizedSec+EPSILON>=endSec) this.finishHold(t,endSec);
         continue;
       }
 
-      if (t.status !== 'pending') continue;
-
-      // --- プレイヤーの休符通過成功チェック ---
-      if (t.action === 'rest') {
-        const margin = Math.min(this.windows.restMarginSec, durSec * 0.34);
-        if (elapsedSec >= endSec - margin) {
-          // 休符では拍のクリックと光だけを残す。
-          this.callbacks.onRestSuccess?.();
-          this.recordResult(t, 'perfect', 'うん！◎', elapsedSec);
-          needsVisualRefresh = true;
-        }
-        continue;
-      }
-
-      // --- プレイヤーの tap / hold 見逃しチェック ---
-      if (elapsedSec > startSec + this.windows.goodSec) {
-        this.recordResult(t, 'miss', 'ドンマイ！', elapsedSec);
-        needsVisualRefresh = true;
-      }
+      if(this.settlePending(t,finalizedSec,elapsedSec)) needsVisualRefresh=true;
     }
 
     return needsVisualRefresh;

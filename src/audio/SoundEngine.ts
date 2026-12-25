@@ -21,7 +21,8 @@ class SoundEngine {
   private alternateClap = false;
   private instrument: InstrumentType = 'taiko';
   /** scheduleGroup の実行中だけ、音の行き先をまとめて差し替える */
-  private group: { dry: GainNode; wet: GainNode } | null = null;
+  private group: { dry: GainNode; wet: GainNode; samples: Map<number, GainNode> } | null = null;
+  private sampleBuses = new Map<number, GainNode>();
 
   // 長押し（ホールド）持続音用ノード
   private holdNodes: {
@@ -55,26 +56,21 @@ class SoundEngine {
     return this.ctx;
   }
 
-  /** 実録CC0効果音をマスターバス（＋リバーブ）経由で鳴らす */
+  /** Reuse the dry/wet routing instead of creating a new audio graph for every hit. */
+  private sampleBus(wetAmount: number): GainNode {
+    const buses = this.group?.samples ?? this.sampleBuses;
+    const existing = buses.get(wetAmount);
+    if (existing) return existing;
+    const bus = this.getContext().createGain();
+    this.connectOutput(bus, wetAmount);
+    buses.set(wetAmount, bus);
+    return bus;
+  }
+
   private playSfx(id: SfxId, opts: PlaySfxOptions = {}, wetAmount = 0.2): boolean {
     const ctx = this.getContext();
     if (!this.masterBus) return false;
-    const bus = ctx.createGain();
-    this.connectOutput(bus, wetAmount);
-    const played = sfxBank.play(ctx, bus, id, opts);
-    if (!played) {
-      bus.disconnect();
-      return false;
-    }
-    const cleanMs = Math.ceil(((opts.maxDuration ?? 2.6) + 0.6) * 1000);
-    window.setTimeout(() => {
-      try {
-        bus.disconnect();
-      } catch {
-        // ignore
-      }
-    }, cleanMs);
-    return true;
+    return sfxBank.play(ctx, this.sampleBus(wetAmount), id, opts);
   }
 
   /** コンプレッサー＋ステレオ・木造ホールリバーブ（ConvolverNode）を構築 */
@@ -141,26 +137,42 @@ class SoundEngine {
     }
   }
 
-  /** schedule の中で予約した音をひとまとめにする。戻り値を呼ぶと、まだ鳴っていない音も止まる（試聴用） */
-  public scheduleGroup(schedule: () => void): () => void {
+  /** Keep lookahead audio on one cancellable bus for the entire performance. */
+  public createScheduleGroup(): { schedule: (fn: () => void) => void; stop: () => void } {
     const ctx = this.getContext();
-    if (!this.masterBus || !this.reverbSend) return () => {};
-    const dry = ctx.createGain();
-    const wet = ctx.createGain();
+    if (!this.masterBus || !this.reverbSend) return { schedule: fn => fn(), stop() {} };
+    const dry = ctx.createGain(), wet = ctx.createGain();
     dry.connect(this.masterBus);
     wet.connect(this.reverbSend);
-    this.group = { dry, wet };
-    try {
-      schedule();
-    } finally {
-      this.group = null;
-    }
-    return () => {
-      for (const bus of [dry, wet]) {
-        bus.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
-        window.setTimeout(() => bus.disconnect(), 120);
-      }
+    const group = { dry, wet, samples: new Map<number, GainNode>() };
+    let stopped = false;
+    return {
+      schedule: fn => {
+        if (stopped) return;
+        const previous = this.group;
+        this.group = group;
+        try { fn(); } finally { this.group = previous; }
+      },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        for (const bus of [dry, wet]) {
+          bus.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+          window.setTimeout(() => bus.disconnect(), 120);
+        }
+        window.setTimeout(() => {
+          for (const bus of group.samples.values()) bus.disconnect();
+          group.samples.clear();
+        }, 120);
+      },
     };
+  }
+
+  /** schedule の中で予約した音を止める（試聴用） */
+  public scheduleGroup(schedule: () => void): () => void {
+    const group = this.createScheduleGroup();
+    group.schedule(schedule);
+    return group.stop;
   }
 
   /** モバイルブラウザ（iOS Safari / Android Chrome）向けのAudioアンロック */
@@ -260,13 +272,11 @@ class SoundEngine {
       const rate = instrument === 'marimba' ? 1.25
         : (clap ? 1 : isTeacher ? 1.04 : 0.87) * (0.985 + Math.random() * 0.03);
       const volume = isTeacher ? 0.66 : clap ? 1 : 0.94;
-      const bus = ctx.createGain();
-      this.connectOutput(bus, clap ? 0.32 : 0.16);
+      const bus = this.sampleBus(clap ? 0.32 : 0.16);
       if (sfxBank.play(ctx, bus, id, { atTime: t, rate, volume })) {
         if (clap) this.alternateClap = !this.alternateClap;
         return;
       }
-      bus.disconnect();
     }
 
     if (!isTeacher && this.instrument === 'marimba') {
