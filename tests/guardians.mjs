@@ -50,29 +50,29 @@ const SECOND={ツキカゲ:[['sixteenth_quad','eighth_rest','eighth_single','six
 const ALLOWED=[['quarter','quarter_rest'],['half'],['eighth_pair'],['half_rest','whole'],
   ['dotted_half','dotted_quarter','eighth_single'],['eighth_rest','sixteenth_quad']];
 const plain=buildCallAndResponse([[{kind:'quarter',startBeat:0,durationBeats:4,guideText:'タン'}]]);
-assert.equal(plain.totalBeats,8); assert.equal(plain.formBeat,undefined);
+assert.equal(plain.totalBeats,12); assert.equal(plain.formBeat,undefined);
 const HEARTS={ドンドン:5,ノビール:3,タタ丸:3,タコキング:3,ゴロウ:3,リュウガ:4,ツキカゲ:2};
 let p=fresh();
 for(const g of guardians){
   const i=g.index;
   {
-    const fb=g.index>=5?32:16;
+    const fb=g.index>=5?48:24;
     assert.equal(g.formBeat,fb,g.name+' formBeat'); assert.equal(g.chart.formBeat,fb);
-    assert.equal(g.chart.totalBeats,fb+(g.finalBoss?40:24));
+    assert.equal(g.chart.totalBeats,fb+(g.finalBoss?56:32));
     assert(!g.chart.blocks.some(b=>b.startBeat>=fb && b.startBeat<fb+8),'変身タイムは音符なし');
     assert(g.chart.banners.some(b=>b.type==='transform' && b.startBeat===fb && b.endBeat===fb+8));
     const bar=(s)=>g.chart.blocks.filter(b=>!b.isTeacher && b.startBeat>=s && b.startBeat<s+4).map(b=>b.kind);
-    assert.deepEqual([bar(fb+12),bar(fb+20)],SECOND[g.name],g.name+' 本気の後半');
+    assert.deepEqual([bar(fb+16),bar(fb+28)],SECOND[g.name],g.name+' 本気の後半');
     const ok=new Set(ALLOWED.slice(0,g.index+1).flat());
     assert(g.chart.blocks.every(b=>ok.has(b.kind)),g.name+' 習った音符だけ');
-    assert.deepEqual(formOf(g,0),{stage:'before',round:1,rounds:(g.chart.totalBeats-8)/8});
+    assert.deepEqual(formOf(g,0),{stage:'before',round:1,rounds:(g.chart.totalBeats-8)/12});
     assert.equal(formOf(g,g.formBeat-1).stage,'before');
     assert.equal(formOf(g,g.formBeat).stage,'transform');
     assert.equal(formOf(g,g.formBeat+7).stage,'transform');
     assert.equal(formOf(g,g.formBeat+8).stage,'after');
-    assert.equal(formOf(g,g.formBeat+8).round,g.formBeat/8+1);
+    assert.equal(formOf(g,g.formBeat+8).round,g.formBeat/12+1);
     if(g.model==='ryuga'){
-      for(const [beat,name] of [[4,'ねむりの龍'],[12,'ねむりの龍'],[20,'いかりの龍'],[28,'いかりの龍'],[44,'黄金の龍'],[52,'黄金の龍'],[55,'黄金の龍']])
+      for(const [beat,name] of [[8,'ねむりの龍'],[20,'ねむりの龍'],[32,'いかりの龍'],[44,'いかりの龍'],[64,'黄金の龍'],[76,'黄金の龍'],[79,'黄金の龍']])
         assert.equal(attackName(g,beat),name,'リュウガ '+beat);
     } else assert.equal(attackName(g,g.chart.totalBeats-1),g.attack);
   }
@@ -147,7 +147,7 @@ for(let wins=0;wins<=7;wins++){
   if(wins<6) assert.equal(award(saved,play(final.chart).result).next.bossWins,wins);
 }
 const finalTargets=play(final.chart).targets;
-const last=finalTargets.filter(t=>!t.isTeacher && t.startBeat>=68);
+const last=finalTargets.filter(t=>!t.isTeacher && t.startBeat>=final.chart.totalBeats-4);
 assert.equal(last.length,16);
 assert(last.every(t=>t.kind==='sixteenth_quad'));
 const failLast=n=>judgeFight(final,finalTargets.map(t=>last.slice(-n).includes(t)?{...t,grade:'miss'}:t),true);

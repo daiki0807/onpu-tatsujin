@@ -11,9 +11,9 @@ export const stops = [
   ['dragon','でんせつの太鼓','半ぱく・タカタカ',10,11],
 ] as const;
 
-const patterns = PRACTICE_CHARTS.flatMap(c => [0,8,16,24].map(start =>
-  c.blocks.filter(b => b.isTeacher && b.startBeat >= start && b.startBeat < start+4)
-    .map(b => ({ ...b, startBeat:b.startBeat-start }))));
+const patterns = PRACTICE_CHARTS.flatMap(c => c.banners!.filter(turn => turn.type==='listen').map(turn =>
+  c.blocks.filter(b => b.isTeacher && b.startBeat >= turn.startBeat && b.startBeat < turn.endBeat)
+    .map(b => ({ ...b, startBeat:b.startBeat-turn.startBeat }))));
 
 export function adventureChart(i:number): StageChart {
   const [icon,name,,a,b] = stops[i];

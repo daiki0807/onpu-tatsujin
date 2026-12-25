@@ -11,15 +11,15 @@ const base={score:65,maxScore:100,taps:0,rests:0,holds:[]};
 let state=fresh();
 for (let i=0;i<6;i++) {
   const chart=adventureChart(i);
-  assert.equal(chart.totalBeats,16);
-  for (const start of [0,8]) {
+  assert.equal(chart.totalBeats,24);
+  for (const start of [0,12]) {
     const bar=b=>chart.blocks.filter(t=>t.startBeat>=b && t.startBeat<b+4);
     assert.equal(bar(start).reduce((sum,b)=>sum+b.durationBeats,0),4);
-    assert.deepEqual(bar(start).map(t=>t.kind),bar(start+4).map(t=>t.kind));
+    assert.deepEqual(bar(start).map(t=>t.kind),bar(start+8).map(t=>t.kind));
   }
   assert.equal(award(state,{...base,chart,score:64}).next.cleared,i);
-  const drill=makeDrill(chart,[{startBeat:4,grade:'miss'}]);
-  assert.equal(drill.totalBeats,24);
+  const drill=makeDrill(chart,[{startBeat:8,grade:'miss'}]);
+  assert.equal(drill.totalBeats,36);
   assert.equal(award(state,{...base,chart:drill}).next.cleared,i);
   state=award(state,{...base,chart}).next;
   assert.equal(state.cleared,i+1);

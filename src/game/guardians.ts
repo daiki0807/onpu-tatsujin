@@ -1,6 +1,7 @@
 import { buildCallAndResponse, PRACTICE_CHARTS } from '../data/practiceCharts';
 import { CATALOG_BY_KIND } from '../data/noteCatalog';
 import type { NoteKind, RuntimeTarget, StageChart } from '../types/music';
+import { roundAt } from './responseTiming';
 import { dondonChart } from './dondon';
 
 const rhythm: Record<string,NoteKind> = {
@@ -88,8 +89,7 @@ export type FightOutcome=ReturnType<typeof judgeFight>;
  */
 export function formOf(g:Guardian, beat:number) {
   const stage:'before'|'transform'|'after' = beat<g.formBeat ? 'before' : beat<g.formBeat+8 ? 'transform' : 'after';
-  const played = stage==='before' ? beat : stage==='transform' ? g.formBeat-1 : beat-8;
-  return {stage, round:Math.max(1,Math.floor(played/8)+1), rounds:(g.chart.totalBeats-8)/8};
+  return {stage, round:roundAt(g.chart, beat), rounds:g.chart.banners!.filter(b=>b.type==='listen').length};
 }
 
 /** 自分のばんに出すボスの技の名前。リュウガは2ラウンドごとに ねむり→いかり→黄金（第二形態）。 */

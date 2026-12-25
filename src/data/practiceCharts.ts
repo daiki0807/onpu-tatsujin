@@ -1,7 +1,8 @@
+import { HANDOFF } from '../game/responseTiming';
 import { RuntimeTarget, ChartBlock, MeasureBanner, StageChart } from '../types/music';
 
 /**
- * 1小節（4拍）のお手本パターンから、「きいてね（4拍）→ まねしてね（4拍）」の8拍セットを生成するヘルパー。
+ * 1小節（4拍）のお手本パターンから、「お手本4拍 → 準備4拍 → 自分4拍」のラウンドを生成するヘルパー。
  * formAfter を渡すと、そのラウンド数のあとにボスの変身タイム（8拍・音符なし）を入れる。
  */
 export function buildCallAndResponse(rounds: Omit<ChartBlock, 'isTeacher'>[][], formAfter?: number): {
@@ -41,6 +42,10 @@ export function buildCallAndResponse(rounds: Omit<ChartBlock, 'isTeacher'>[][], 
       });
     });
     cursor += 4;
+
+    // この小節に採点用の音符・休符は置かない。
+    banners.push({ startBeat: cursor, endBeat: cursor + HANDOFF.length, type: 'prepare', labelKanji: 'つぎは きみのばん' });
+    cursor += HANDOFF.length;
 
     // まねっこ小節 (4拍)
     banners.push({

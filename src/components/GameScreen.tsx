@@ -1,3 +1,4 @@
+import { HANDOFF, handoffStep, roundAt, turnAt } from '../game/responseTiming';
 import { prefersReducedMotion } from '../game/motion';
 import { ChargeBanner } from './ChargeBanner';
 import { FinisherCharge, FIRE_MS, IMPACT_MS } from '../game/finisher';
@@ -240,11 +241,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
           if (beatAudioTime >= nowAudio - 0.03) {
             const mod = ((b % 4) + 4) % 4;
+            const prep = handoffStep(turnAt(chart, b), b);
+            // 拍の音を追加せず、同じ音声時計のクリックを合図に切り替える。
             soundEngine.scheduleMetronomeClick(
-              beatAudioTime,
-              mod === 0,
-              settings.metronomeVolume,
-              b < 0
+              beatAudioTime, prep === undefined ? mod === 0 : prep === HANDOFF.length - 1,
+              settings.metronomeVolume, b < 0 || prep !== undefined
             );
           }
           nextMetronomeBeatRef.current += 1;
@@ -524,9 +525,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const isCountingIn = integerBeat < 0;
   const countInNumber = Math.min(4, Math.max(1, integerBeat + 5));
 
-  const activeBanner = chart.banners?.find(
-    (b) => integerBeat >= b.startBeat && integerBeat < b.endBeat
-  );
+  const activeBanner = turnAt(chart, integerBeat);
+  const prep = handoffStep(activeBanner, integerBeat);
 
   return (
     <div data-intro={intro || undefined} data-hurt={hurt || undefined} data-guardian={boss?.model} data-turn={activeBanner?.type} className={`game-screen game-3d-theme ${boss?"boss-game":""} ${isMobileLayout ? 'game-mobile' : 'game-desktop'}`}>
@@ -606,8 +606,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         </div>}
         {!boss && activeBanner && !isCountingIn && (
           <div key={activeBanner.type} className={`turn-banner banner-${activeBanner.type}`}>
-            {chart.original && <b>{Math.floor(integerBeat / 8) + 1}/3　</b>}
-            {activeBanner.type === 'listen' ? (
+            {chart.original && <b>{roundAt(chart, integerBeat)}/3　</b>}
+            {prep !== undefined ? 'つぎは きみのばん' : activeBanner.type === 'listen' ? (
               <>
                 <GameIcon name="listen"/> <R k="お手本" r="おてほん" />を きいてね！
               </>
@@ -634,6 +634,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           <ChargeBanner name={boss.finish} hits={chargeHits} deadline={charge.deadline}
             onTap={handlePressDown} firing={bossPhase==='finisher_firing'}/>
         )}
+        {prep !== undefined && bossPhase === 'rhythm' && (
+          <div className="count-in-banner response-count" aria-label={`じゅんび：${HANDOFF[prep]}`}>
+            <span className="count-in-sub">じゅんび</span>
+            <strong key={prep} className="count-in-num">{HANDOFF[prep]}</strong>
+          </div>
+        )}
         {isCountingIn && bossPhase === 'rhythm' && (
           <div className="count-in-banner">
             <span className="count-in-sub">{boss ? 'まずは おてほんを きこう！' : 'リズムにあわせて スタート！'}</span>
@@ -643,7 +649,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
         {blind ? (
           <div className="blind-lane">
-            {!isCountingIn && (
+            {!isCountingIn && prep === undefined && (
               <span key={activeBanner?.type ?? 'idle'} className="blind-cue">
                 {activeBanner?.type === 'listen' ? (
                   <>
@@ -686,6 +692,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         onPressDown={handlePressDown}
         onPressUp={handlePressUp}
         isMobileLayout={isMobileLayout}
+        preparing={prep !== undefined}
         isListenTurn={activeBanner?.type === 'listen' && !isCountingIn}
         onIntroEnd={intro ? endIntro : undefined}
         inputDisabled={intro || pauseView !== 'playing' || bossPhase === 'quiz' || bossPhase === 'finisher_firing'}

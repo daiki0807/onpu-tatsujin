@@ -46,6 +46,7 @@ interface TaikoStage3DProps {
   peak: number;
   comboCutin: number | null;
   isListenTurn?: boolean;
+  preparing?: boolean;
   onIntroEnd?: () => void;
   inputDisabled?: boolean;
   finisherCharging?: boolean;
@@ -68,7 +69,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       onPressDown,
       onPressUp,
       isMobileLayout,
-      isListenTurn = false,
+      isListenTurn = false, preparing = false,
       onIntroEnd,
       inputDisabled = false,
       finisherCharging = false,
@@ -890,7 +891,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         </div>}
         {webglFailed ? (
           <div className="taiko-fallback-pad">
-            <span><GameIcon name="pet"/> ここを たたく！</span>
+            <span><GameIcon name="pet"/> {preparing ? 'じゅんび' : 'ここを たたく！'}</span>
           </div>
         ) : (
           <div ref={containerRef} className="taiko-3d-canvas-host" />
@@ -900,7 +901,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         {fight && onIntroEnd ? <BossIntro guardian={fight.guardian} clock={introClock} range={introRange!}
           ready={modelReady} failed={modelFailed || webglFailed} onEnd={onIntroEnd}/>
         : fight ? <BattleEffects state={fight} strike={strikeFx} fallback={modelFailed || webglFailed}/> : <div className="taiko-3d-hint-pill" aria-hidden="true">
-          {isListenTurn ? (
+          {preparing ? 'リズムに のって じゅんび' : isListenTurn ? (
             <>
               <GameIcon name="listen"/> <R k="今" r="いま" />は <R k="お手本" r="おてほん" />を きいてね！
             </>

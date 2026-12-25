@@ -15,16 +15,16 @@ const {outputFiles}=await build({
 });
 const {dondonChart,beanBeats,battle,JudgeEngine,award,fresh}=
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
-assert.equal(dondonChart.totalBeats,40);
-assert.deepEqual([...beanBeats],[15,28,30,37,38]);
+assert.equal(dondonChart.totalBeats,56);
+assert.deepEqual([...beanBeats],[23,40,42,53,54]);
 for(const scale of [1,.8]) {
   for(const mode of ['easy','normal']) {
     for(const play of ['idle','correct','every','oops']) {
       const engine=new JudgeEngine(dondonChart,scale,{},mode);
-      for(let i=0;i<40;i++) {
+      for(let i=0;i<dondonChart.totalBeats;i++) {
         const t=i*engine.secPerBeat;
         engine.update(t);
-        if(i%8>=4 && !(i>=16 && i<24) && play!=='idle' && (!beanBeats.has(i)||play==='every'||play==='oops')) {
+        if(dondonChart.banners.some(b=>b.type==='play' && i>=b.startBeat && i<b.endBeat) && play!=='idle' && (!beanBeats.has(i)||play==='every'||play==='oops')) {
           engine.handlePressDown(t+(beanBeats.has(i)&&play==='oops'?.3:0));
           engine.handlePressUp(t+.35);
         }

@@ -197,7 +197,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = ({
             <div key={turn.startBeat} aria-hidden="true" className={'turn-zone zone-'+turn.type}
               style={{left:judgeLineX+turn.startBeat*pxPerBeat,
                 width:(turn.endBeat-turn.startBeat)*pxPerBeat}}>
-              <span><GameIcon name={turn.type==='listen'?'listen':turn.type==='transform'?'fire':'taiko'}/></span>
+              <span><GameIcon name={turn.type==='listen'?'listen':turn.type==='transform'?'fire':turn.type==='prepare'?'speaker':'taiko'}/></span>
             </div>
           ))}
           {/* 1拍ごとの縦線と小節線 */}

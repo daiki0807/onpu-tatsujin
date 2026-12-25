@@ -1,3 +1,4 @@
+import { turnAt } from './responseTiming';
 import {guardianOf,judgeFight} from './guardians';
 import { makeDrill } from '../data/practiceCharts';
 import { soundEngine } from '../audio/SoundEngine';
@@ -248,6 +249,12 @@ export class JudgeEngine {
 
   /** 太鼓パッドまたはキーが押された瞬間 */
   public handlePressDown(elapsedSec: number): void {
+    // 準備小節は拍を一緒にたたいてもよい。早押し判定や次の休符のダメージにはしない。
+    if (turnAt(this.chart, elapsedSec / this.secPerBeat + 1e-9)?.type === 'prepare') {
+      soundEngine.playTaikoDon();
+      this.callbacks.onHit?.('neutral');
+      return;
+    }
     // 1. 受付範囲にある未判定の tap / hold のうち、いちばん早いものに当てる。
     //    「最も近いもの」だと、端末の音の遅れで一定に遅れたとき、細かい音符が1つずつ
     //    先の音に当たり、最初の1音が必ず取り残される。

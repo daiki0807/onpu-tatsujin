@@ -21,7 +21,9 @@ function perform(chart,mode,offset,skip=()=>false) {
   const engine=new JudgeEngine(chart,1,{},mode);
   const spb=engine.secPerBeat;
   const events=engine.targets.filter(t=>!t.isTeacher && t.action!=='rest' && !skip(t)).flatMap(t=>{
-    const down=t.startBeat*spb+offset, length=t.durationBeats*spb;
+    // The handoff is unscored through its final beat. Other notes still allow early hits.
+    const first = chart.banners?.some(b=>b.type==='play' && b.startBeat===t.startBeat);
+    const down=t.startBeat*spb+(first?Math.max(0,offset):offset), length=t.durationBeats*spb;
     return [[down,'handlePressDown'],[down+(t.action==='hold'?length*.97:Math.min(.05,length*.4)),'handlePressUp']];
   }).sort((a,b)=>a[0]-b[0]);
   for(let now=-1,i=0;now<(chart.totalBeats+1)*spb;now+=1/60) {

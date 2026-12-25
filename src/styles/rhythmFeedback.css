@@ -281,3 +281,11 @@
     100% {transform:translate(-50%,-2px)}
   }
 }
+
+.game-screen[data-turn=prepare] {
+  --cue-bright:#ffe68a; --cue-dim:#65480f; --cue-ink:#fff6d9;
+  --turn-color:#ffe68a; --turn-bg:#65480f;
+}
+.zone-prepare { background:#f4c14c28; border-color:#f5d376; }
+.response-count .count-in-num { line-height:1.05; }
+@media (prefers-reduced-motion:reduce) { .response-count .count-in-num { animation:none; } }

@@ -1,3 +1,4 @@
+import { turnAt } from '../game/responseTiming';
 import { GameIcon } from './GameIcon';
 import { attackName, formOf, type Guardian, type FightOutcome } from '../game/guardians';
 import type { CSSProperties } from 'react';
@@ -40,19 +41,20 @@ export function TurnGuide({state:{beat,guardian,block,phase,won,chargeHits}}:{st
       <strong role="status"><GameIcon name="fire"/> ほんきを だしてきた！</strong>
     </div>;
   }
-  const playing=beat>=0 && beat%8>=4;
-  const remaining=4-beat%4;
-  const first=guardian.chart.blocks.find(b=>b.startBeat===beat+remaining);
-  const next=first && CATALOG_BY_KIND[first.kind].action==='rest' ? 'はじめは「うん」' : 'きみの ばんまで';
+  const turn=turnAt(guardian.chart,beat);
+  const playing=turn?.type==='play';
+  const preparing=turn?.type==='prepare';
+  const first=preparing && guardian.chart.blocks.find(b=>b.startBeat===turn.endBeat);
+  const next=first && CATALOG_BY_KIND[first.kind].action==='rest' ? 'はじめは「うん」' : 'つぎの はくから たたこう';
   const action=block && CATALOG_BY_KIND[block.kind].action;
   return <div className="turn-guide">
     <strong role="status">
       {end ? (won ? 'リズムせいこう！ ボスが ひるんだ！' : 'えんそう おわり！') : beat<0 ? <><GameIcon name="listen"/> さいしょは きくだけ</> :
-        playing ? <><GameIcon name="taiko"/> きみの ばん！</> : <><GameIcon name="listen"/> おてほん　きくだけ</>}
+        preparing ? 'じゅんび！' : playing ? <><GameIcon name="taiko"/> きみの ばん！</> : <><GameIcon name="listen"/> おてほん　きくだけ</>}
     </strong>
-    {beat>=0 && !end && <span className={remaining<=2?'next-soon':''}>
+    {(playing || preparing) && !end && <span>
       {playing ? (action==='rest' ? 'うん！ まとう' : action==='hold' ? 'ながおし！' : block?.guideText) :
-        <>{next}<b key={beat}>{remaining}</b></>}
+        (beat===turn?.endBeat-1 ? next : 'あいずを きこう')}
     </span>}
   </div>
 }
@@ -111,7 +113,8 @@ export function BattleEffects({state:b, fallback, strike}:{
   state:BattleState; fallback:boolean; strike?:{id:number;guard:boolean;heavy:boolean}
 }) {
   const g=b.guardian;
-  const play=b.beat>=0 && b.beat%8>=4;
+  const turn=turnAt(g.chart,b.beat);
+  const play=turn?.type==='play';
   const end=b.beat>=g.chart.totalBeats;
   const form=formOf(g,b.beat);
   const phase=attackName(g,b.beat);
@@ -119,7 +122,7 @@ export function BattleEffects({state:b, fallback, strike}:{
     end ? (b.won ? 'リズムせいこう！' : 'あと一歩！') :
     b.beat<0 ? g.skill :
     form.stage==='transform' ? 'ほんきを だしてきた！' :
-    <>{form.round}/{form.rounds}　{play ? phase : g.name+'の ばん'}</>;
+    <>{form.round}/{form.rounds}　{turn?.type==='prepare' ? 'じゅんび' : play ? phase : g.name+'の ばん'}</>;
   return <div className="battle-fx" aria-hidden="true">
     {fallback && <span className="oni-placeholder"><GameIcon name={g.index===0?'oni':g.chart.icon}/></span>}
     {b.phase === 'rhythm' && <Attack key={b.block?.startBeat} state={b} fallback={fallback}/>}

@@ -72,7 +72,7 @@ export interface MelodyEvent {
 export interface MeasureBanner {
   startBeat: number;
   endBeat: number;
-  type: 'listen' | 'play' | 'transform';
+  type: 'listen' | 'prepare' | 'play' | 'transform';
   labelKanji: string;
 }
 

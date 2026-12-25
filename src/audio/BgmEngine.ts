@@ -975,11 +975,7 @@ export function startBossBattleBgm(
     bassMap.set(n.step, list);
   }
 
-  const isPlayTurn = (beat: number): boolean => {
-    if (!banners || banners.length === 0) return true;
-    const active = banners.find((b) => beat >= b.startBeat && beat < b.endBeat);
-    return !active || active.type === 'play';
-  };
+  const prepBars = banners?.filter(b => b.type === 'prepare') ?? [];
 
   let cursor = 0;
   let stopped = false;
@@ -994,7 +990,10 @@ export function startBossBattleBgm(
         const beat = cursor / 4;
         const at = startAudioSec + beat * secPerBeat;
         if (at > lookAhead) break;
-        const stepInLoop = cursor % 64;
+        const turn = banners?.find(b => beat >= b.startBeat && beat < b.endBeat);
+        if (turn?.type === 'prepare') { cursor++; continue; }
+        const prepBeats = prepBars.reduce((n,b) => n + (beat >= b.endBeat ? b.endBeat - b.startBeat : 0), 0);
+        const stepInLoop = (cursor - prepBeats * 4) % 64;
         cursor += 1;
 
         if (at < now - 0.04) continue;
@@ -1010,7 +1009,7 @@ export function startBossBattleBgm(
           continue;
         }
 
-        const playerTurn = isPlayTurn(beat);
+        const playerTurn = !turn || turn.type === 'play';
         const secondHalf = formBeat !== undefined ? beat >= formBeat + 8 : beat >= totalBeats * 0.5;
         // 第二形態：拍頭に低い大太鼓を重ねる
         if (formBeat !== undefined && secondHalf && stepInLoop % 4 === 0) {
