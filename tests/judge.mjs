@@ -14,9 +14,9 @@ const {outputFiles}=await build({
   plugins:[{name:'no-audio',setup(b) {
     b.onLoad({filter:/SoundEngine\.ts$/},()=>({
       contents:`export const soundEngine={
-        calls:[],playTaikoDon(...a){this.calls.push(['tap',...a])},
+        calls:[],sparks:[],playTaikoDon(...a){this.calls.push(['tap',...a])},
         playScheduledHoldDemo(...a){this.calls.push(['hold',...a])},
-        playPerfectSparkle(){},playComboMilestone(){},startHoldTone(){},stopHoldTone(){},playRestOops(){}
+        playPerfectSparkle(...a){this.sparks.push(a)},playComboMilestone(){},startHoldTone(){},stopHoldTone(){},playRestOops(){}
       }`
     }));
   }}],bundle:true,format:'esm',write:false
@@ -176,6 +176,7 @@ for(const mode of ['easy','normal']){
     for(let beat=turn.startBeat;beat<turn.endBeat;beat+=.25)tap(e)(beat*e.secPerBeat);
   }
   assert.equal(e.score,0);
+  assert.equal(e.extraTaps,0,'listening, preparation and transform are not extras');
   assert(e.targets.filter(t=>!t.isTeacher).every(t=>t.status==='pending'),'teacher, prep and transform unscored');
 }
 
@@ -199,4 +200,108 @@ for(const mode of ['easy','normal']){
   assert(soundEngine.calls.every(c=>Number.isFinite(c[1]) && c[1]>=start+2.97),'no replay of overdue demo as a clump');
 }
 
-console.log(charts.length+' charts: symmetric timing, 15/60fps identical score, bounded late input, nonoverlapping denser notes, truthful hold/rest, scheduled demos OK');
+
+for(const mode of ['easy','normal']){
+  const {perfectSec,goodSec}=getJudgeWindows(mode,1);
+  assert.equal(perfectSec,mode==='easy'?.045:.035);
+  assert.equal(goodSec,mode==='easy'?.245:.175);
+  for(const sign of [-1,1]){
+    for(const [delta,grade,points] of [[perfectSec,'perfect',100],[perfectSec+.001,'good',60],[goodSec,'good',60]]){
+      const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
+      tap(e)(1+sign*delta);
+      assert.equal(e.targets[1].grade,grade);
+      assert.equal(e.latestPopup.outcome,'hit');
+      assert.equal(e.latestPopup.grade,grade);
+      assert(Math.abs(e.latestPopup.timingOffsetMs-sign*delta*1000)<1e-6);
+      assert.equal(e.score,points,'valid offset only gets the intended grade');
+      assert.equal(e.extraTaps,0);
+    }
+    const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
+    tap(e)(1+sign*(goodSec+.001));
+    assert.equal(e.latestPopup.outcome,'extra');
+    assert.equal(e.latestPopup.grade,'miss');
+    assert.equal(e.latestPopup.text,sign<0?'はやすぎ':'おそすぎ');
+    assert.equal(e.score,0);
+    assert.equal(e.extraTaps,1);
+    assert.equal(e.targets[1].status,'pending','invalid strike must not consume a real note');
+    e.update(2+goodSec+.001);
+    assert.equal(e.targets[1].grade,'miss');
+  }
+}
+{
+  const e=new JudgeEngine(simple('QQQ',60),1);
+  tap(e)(0);tap(e)(.01);
+  assert.equal(e.score,100);assert.equal(e.combo,0);
+  assert.equal(e.latestPopup.outcome,'extra');
+  assert.equal(e.latestPopup.text,'もう たたいたよ');
+  assert.equal(e.latestPopup.grade,'miss');
+  assert.equal(e.latestPopup.timingOffsetMs,10);
+  assert.equal(e.targets[1].status,'pending');
+  tap(e)(.5);
+  assert.equal(e.latestPopup.text,'よぶんな音');
+  assert.equal(e.latestPopup.timingOffsetMs,undefined);
+  assert.equal(e.score,100);assert.equal(e.combo,0);assert.equal(e.extraTaps,2);
+  tap(e)(1);tap(e)(2);e.update(4);
+  const r=e.buildResultData();
+  assert.equal(r.score,r.maxScore); // accepted strikes count, extras do not subtract points
+  assert.equal(r.extraTaps,2);assert.equal(r.perfectCount,3);assert.equal(r.missCount,0);
+  assert.equal(r.maxCombo,2,'extra strike interrupts a perfect-looking combo');
+  assert.deepEqual(r.timing,{early:0,late:0,onTime:3,meanAbsOffsetMs:0,sampleCount:3});
+}
+{
+  const e=new JudgeEngine(simple('QQQQ',60),1);
+  tap(e)(0);tap(e)(.005);tap(e)(.96);tap(e)(2.02);e.update(5);
+  assert.deepEqual(e.buildResultData().timing,{early:1,late:1,onTime:1,meanAbsOffsetMs:20,sampleCount:3});
+}
+{
+  const e=new JudgeEngine(simple('QRQ',60),1);
+  tap(e)(0);tap(e)(1);tap(e)(1.1);tap(e)(2);e.update(4);
+  assert.equal(e.targets[1].grade,'miss');assert.equal(e.extraTaps,1);
+  assert.equal(judgeFight(guardians[0],e.targets,true).damage,1);
+  assert.equal(e.buildResultData().missCount,1,'extra repeats do not multiply the rest miss');
+  assert.equal(e.buildResultData().timing.sampleCount,2,'rests and extras not treated as successful strike timing');
+}
+for(const [length,grade] of [[.79,'miss'],[.8,'good'],[1,'perfect']]){
+  const startHits=[],completed=[];
+  const e=new JudgeEngine(simple('H',60),1,{onHit:g=>startHits.push(g),onHoldComplete:g=>completed.push(g)});
+  soundEngine.sparks.length=0;
+  tap(e)(0);
+  assert.deepEqual(startHits,['neutral']);
+  assert.equal(e.latestPopup.outcome,'hold-start');
+  assert.equal(e.targets[0].grade,undefined,'hold onset has no premature success grade');
+  assert.equal(e.score,0);
+  e.handlePressUp(2*length);
+  assert.equal(e.targets[0].grade,grade);
+  assert.deepEqual(completed,grade==='miss'?[]:[grade]);
+  assert.equal(soundEngine.sparks.length,grade==='perfect'?1:0);
+}
+{
+  // Every correct strike plus one deliberate duplicate: all valid hits may
+  // score, but the result must not look like a clean combo.
+  const e=new JudgeEngine(simple('SS'),1);
+  for(const t of e.targets){
+    const at=t.startBeat*e.secPerBeat;
+    tap(e)(at);tap(e)(at+.005);
+  }
+  e.update(3*e.secPerBeat);
+  const r=e.buildResultData();
+  assert.equal(r.perfectCount,8);assert.equal(r.score,800);
+  assert.equal(r.extraTaps,8);assert.equal(r.maxCombo,1);
+}
+{
+  // Indiscriminate rapid pressing during the secret boss will also strike
+  // actual rests and fail sustained notes, unlike the authored rhythm.
+  const e=new JudgeEngine(secret.chart,1);
+  for(const turn of secret.chart.banners.filter(b=>b.type==='play')){
+    for(let sec=turn.startBeat*e.secPerBeat;sec<turn.endBeat*e.secPerBeat;sec+=.025){
+      e.update(sec);tap(e)(sec);e.handlePressUp(sec+.01);
+    }
+  }
+  e.update((secret.chart.totalBeats+1)*e.secPerBeat);
+  const r=e.buildResultData();
+  assert(r.extraTaps>100);
+  assert(!r.fight.won && r.fight.ko);
+  assert(r.score<r.maxScore);
+  console.log('God boss 40 taps/sec spam:',r.extraTaps+' extras',r.fight.damage+' failed blocks',r.score+'/'+r.maxScore);
+}
+console.log(charts.length+' charts: symmetric timing, 15/60fps identical score, bounded late input, nonoverlapping denser notes, truthful hold/rest, scheduled demos, separate extra taps and exact timing feedback OK');

@@ -294,14 +294,6 @@
 .game-screen .lane-note-anchor {transform:translateY(-50%);will-change:auto}
 .game-screen .note-guide-label {font-size:clamp(.7rem,3.35vw,.8rem)}
 .compact-note .rest-zzz-badge {display:none}
-.game-screen .judge-popup {
-  top:1px;left:4px;transform:none;max-width:calc(100% - 8px);
-  padding:2px 8px;font-size:clamp(.68rem,3.4vw,.83rem);line-height:1.2;
-  overflow:hidden;text-overflow:ellipsis;animation:none;opacity:1;
-}
-.game-screen .count-in-banner {
-  background:linear-gradient(90deg,#101929eb,#101929d6 56%,#1019298a);
-}
 @media (prefers-reduced-motion:no-preference){
   .game-screen .lane-note-anchor.player-cleared > svg,
   .game-screen .lane-note-anchor.player-cleared > .note-circle-badge,
@@ -311,3 +303,87 @@
   }
   @keyframes judged-fade {to{opacity:0}}
 }
+
+/* Shared status strip; its height never depends on the text or count. No overlay on the lane. */
+.game-screen .rhythm-status {
+  flex:none;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:8px;align-items:center;min-height:44px;height:clamp(44px,6.7dvh,60px);
+  padding:2px clamp(7px,2vw,18px);background:var(--turn-bg,var(--cue-dim,#172638));
+  color:#fff9df;border-bottom:2px solid var(--turn-color,var(--cue-bright,#aeb7d6));
+  font-size:clamp(.78rem,3vw,1.15rem);font-weight:900;
+}
+.game-screen .rhythm-status[data-phase]:not([data-phase=rhythm]) {grid-template-columns:minmax(0,1fr)}
+.rhythm-status-cue {min-width:0;display:grid;align-items:center}
+.game-screen .rhythm-status .turn-guide {
+  min-width:0;height:auto;min-height:0;display:flex;flex-direction:column;gap:2px;
+  align-items:flex-start;justify-content:center;background:none;border:none;
+  font-size:inherit;line-height:1.15;white-space:normal;
+}
+.game-screen .rhythm-status .turn-guide strong {font-size:1em}
+.game-screen .rhythm-status .turn-guide span {font-size:.78em;color:#ffffdf}
+.game-screen .rhythm-status .count-in-banner {
+  display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;
+  position:static;inset:auto;background:none;pointer-events:none;z-index:auto;
+}
+.game-screen .rhythm-status .count-in-sub {
+  padding:0;background:none;color:#fff5d7;white-space:nowrap;font-size:.86em;
+}
+.game-screen .rhythm-status .count-in-num {
+  min-width:2.95em;max-width:100%;padding:.05em .2em;border-radius:.5em;
+  text-align:center;background:#ffe68a;color:#4e2c02;text-shadow:none;font-weight:1000;
+  font-size:clamp(23px,4.9vw,34px);line-height:1.1;animation:none;
+}
+.rhythm-next {text-align:right;line-height:1.25;color:#fff5d5;font-size:.91em}
+.status-turn {line-height:1.2;display:flex;align-items:center;gap:4px}
+.rhythm-judgment {
+  min-width:0;height:100%;display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  color:#fff6de;border-radius:8px;padding:2px 6px;line-height:1.1;
+}
+.rhythm-judgment[data-grade=perfect] {background:#745316;color:#fff2a4}
+.rhythm-judgment[data-grade=good] {background:#14523f;color:#c9fce7}
+.rhythm-judgment[data-grade=miss] {background:#632737;color:#ffdde3}
+.rhythm-judgment[data-grade=info] {background:#174e69;color:#d5f3ff}
+.timing-mark {flex:none;min-width:1em;text-align:center;font-size:clamp(22px,4.5vw,30px)}
+.timing-mark:empty {display:none}
+.timing-label {min-width:0;display:grid;line-height:1.15;justify-items:start;gap:2px}
+.timing-label b,.timing-label small {display:block;min-width:0;overflow-wrap:anywhere}
+.timing-label b {font-size:.89em}
+.timing-label small {font-size:.76em;font-weight:700;opacity:.96;white-space:normal}
+@media(max-width:520px) {
+  .rhythm-status .rhythm-judgment {padding-inline:4px;gap:4px}
+  .game-screen .rhythm-status {grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);font-size:13px;gap:4px}
+  .game-screen .rhythm-status[data-phase]:not([data-phase=rhythm]) {grid-template-columns:minmax(0,1fr)}
+  .game-screen .rhythm-status .count-in-banner {gap:4px}
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .game-screen .rhythm-status {height:32px;min-height:32px;font-size:12px;gap:8px}
+  .game-screen .rhythm-status .turn-guide {flex-direction:row;align-items:center;gap:6px}
+  .game-screen .rhythm-status .count-in-num {font-size:22px}
+  .game-screen .rhythm-status .rhythm-judgment {gap:4px}
+  .game-screen .rhythm-status .timing-label {display:flex;align-items:center;gap:8px}
+  .game-screen .rhythm-status .timing-mark {font-size:24px}
+  .game-screen .lane-track {height:124px}
+  .game-screen .taiko-3d-stage {min-height:0}
+}
+.rhythm-next-note {display:flex;justify-content:flex-end;align-items:center;gap:4px;text-align:left;line-height:1.12}
+.next-note-symbol {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:#1c2234;border:1px solid #ffe68a}
+.rhythm-next-note>span:last-child {min-width:0;display:grid;gap:1px}
+.rhythm-next-note b,.rhythm-next-note small {display:block;overflow-wrap:anywhere}
+.rhythm-next-note small {font-size:.77em;color:#fffbe3}
+@media(max-height:540px) and (orientation:landscape) {
+  .next-note-symbol {width:25px;height:25px}
+  .next-note-symbol svg {max-width:23px;max-height:23px}
+  .rhythm-next-note>span:last-child{display:flex;gap:6px;align-items:center}
+  .rhythm-next-note small{white-space:nowrap}
+}
+/* The stationary thin line is the actual beat center. The ring is just feedback. */
+.game-screen .judge-center-line {
+  position:absolute;top:4px;bottom:4px;width:2px;transform:translateX(-50%);
+  border-radius:1px;background:#fffce6;border:0;box-shadow:0 0 3px #0d142f,0 0 6px #ffdc75;
+  pointer-events:none;z-index:16;
+}
+.status-turn>span small{display:block;font-size:.8em;color:#fff4d6;margin-top:2px}
+@media(max-height:540px) and (orientation:landscape) {
+  .status-turn>span small{display:inline;margin:0 0 0 6px}
+}
+.timing-extra-count {font-size:.8em;font-weight:800;color:#ffdee3}

@@ -38,7 +38,11 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const accuracy = result.maxScore > 0 ? result.score / result.maxScore : 1;
   const highRank = boss ? boss.won : accuracy >= 0.65;
 
-  const fullCombo = result.missCount === 0;
+  const extraTaps=result.extraTaps??0;
+  const fullCombo = result.missCount === 0 && extraTaps===0;
+  const evaluated = result.perfectCount+result.goodCount+result.missCount+extraTaps;
+  const rhythmAccuracy = evaluated ? Math.round((result.perfectCount+result.goodCount)/evaluated*100) : 0;
+  const exactRate=evaluated?Math.round(result.perfectCount/evaluated*100):0;
   const grand = fullCombo || !!boss?.won || !!result.reward?.up;
   const [stage, setStage] = useState<'counting' | 'stamped' | 'done' | 'instant'>('counting');
   const scoreRef = useRef<HTMLSpanElement>(null);
@@ -165,9 +169,19 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
           <div className="result-metrics">
             <div className="metric-box"><span>さいこうコンボ</span><strong>{result.maxCombo}</strong></div>
-            <div className="metric-box"><span>バッチリ◎</span><strong>{result.perfectCount}</strong></div>
-            <div className="metric-box"><span>いいね○</span><strong>{result.goodCount}</strong></div>
-            <div className="metric-box"><span>おしい</span><strong>{result.missCount}</strong></div>
+            <div className="metric-box"><span>ぴったり◎</span><strong>{result.perfectCount}</strong></div>
+            <div className="metric-box"><span>はんてい内○</span><strong>{result.goodCount}</strong></div>
+            <div className="metric-box"><span>ミス×</span><strong>{result.missCount}</strong></div>
+          </div>
+          <div className="timing-result-note">
+            <span>◎ ぴったり100点　○ はんてい内60点　× 0点</span>
+            <span>ぴったり率 <b>{exactRate}%</b> ／ せいこう率 <b>{rhythmAccuracy}%</b><br/>（よぶんな打音も ふくむ）</span>
+            {extraTaps>0 && <strong>よぶんな打音：{extraTaps}回（得点なし）</strong>}
+            {result.timing && result.timing.sampleCount>0 && <details className="timing-result-details">
+              <summary>打音のずれを くわしく見る</summary>
+              <span>はやい：{result.timing.early}回　ぴったり（±10ms以内）：{result.timing.onTime}回　おそい：{result.timing.late}回</span>
+              <span>成功した打音の平均ずれ：{Math.round(result.timing.meanAbsOffsetMs)}ms（端末の音声時計からの目安）</span>
+            </details>}
           </div>
 
           {result.reward && <div className={`reward ${result.reward.up ? "level-prize" : ""} ${stage === 'done' ? 'reward-pop' : ''}`}>
@@ -185,8 +199,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               </div>
             </section>}
             {result.reward.completed.map(m=><div key={m}><GameIcon name="check"/> {m}！</div>)}
-            {result.chart.stage!==undefined && <div>{Math.floor(accuracy*100)}％　{accuracy>=.65 ?
-              (result.reward.cleared ? result.chart.stage===5?'れんしゅう 全クリア！':'つぎの場所がひらいたよ！':'クリア！') : '65％で クリア！'}</div>}
+            {result.chart.stage!==undefined && <div>得点 {Math.floor(accuracy*100)}％　{accuracy>=.65 ?
+              (result.reward.cleared ? result.chart.stage===5?'れんしゅう 全クリア！':'つぎの場所がひらいたよ！':'クリア！') : '得点65％で クリア！'}</div>}
             {adventure && <button onClick={onBackToSelect}>ひろばへ <GameIcon name="play"/></button>}
           </div>}
           {result.holds.length>0 && <section className="hold-review">
@@ -242,6 +256,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 <li><GameIcon name="pet"/> ながい音は、はくをかぞえて さいごまで のばそう！
                   {weakest && <button className="btn-inline-zukan" onClick={()=>onOpenEncyclopediaKind(weakest.kind)}><GameIcon name="book"/> ずかんでたしかめる</button>}
                 </li>
+              ) : extraTaps>0 ? (
+                <li><GameIcon name="pet"/> 音符がないところでは たたかないようにしよう！ よぶんな打音は {extraTaps}回だったよ。</li>
               ) : weakest ? (
                 <li>
                   つぎのポイント：<strong><SegText segments={CATALOG_BY_KIND[weakest.kind].nameSegments} /></strong>
@@ -270,10 +286,10 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             <div className="note-breakdown-grid">
               {appearedStats.map((st) => {
                 const entry = CATALOG_BY_KIND[st.kind];
-                const ratio = (st.perfect + st.good * 0.7) / st.total;
-                const badge =
-                  ratio >= 0.85 ? '◎ バッチリ' : ratio >= 0.5 ? '○ いいね' : '△ あとすこし';
-                const badgeClass = ratio >= 0.85 ? 'grade-s' : ratio >= 0.5 ? 'grade-a' : 'grade-b';
+                const exact=st.perfect===st.total;
+                const allAccepted=st.miss===0;
+                const badge = exact ? '◎ ぴったり' : allAccepted ? '○ せいこう' : '△ あとすこし';
+                const badgeClass = exact ? 'grade-s' : allAccepted ? 'grade-a' : 'grade-b';
 
                 return (
                   <div key={st.kind} className={`breakdown-card action-${entry.action}`}>

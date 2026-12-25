@@ -53,7 +53,7 @@ export function TurnGuide({state:{beat,guardian,block,phase,won,chargeHits}}:{st
         preparing ? 'じゅんび！' : playing ? <><GameIcon name="taiko"/> きみの ばん！</> : <><GameIcon name="listen"/> おてほん　きくだけ</>}
     </strong>
     {(playing || preparing) && !end && <span>
-      {playing ? (action==='rest' ? 'うん！ まとう' : action==='hold' ? 'ながおし！' : block?.guideText) :
+      {playing ? (action==='rest' ? 'うん！ まとう' : action==='hold' ? 'ながおし！' : 'まんなかで たたく') :
         (beat===turn?.endBeat-1 ? next : 'あいずを きこう')}
     </span>}
   </div>

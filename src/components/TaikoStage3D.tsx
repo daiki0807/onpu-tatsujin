@@ -29,7 +29,7 @@ import { R } from './RubyText';
 export interface TaikoStage3DHandle {
   triggerHit: (grade?: JudgementGrade | 'neutral') => void;
   triggerRestSuccess: (demo?: boolean) => void;
-  triggerHoldComplete: () => void;
+  triggerHoldComplete: (grade?: 'perfect'|'good') => void;
   triggerRestOops: () => void;
   triggerFinisher: () => void;
   setBeatPhase: (beat: number, cue: ActionType | undefined, finale: boolean, nearPerfect:boolean, justMissed:boolean) => void;
@@ -165,11 +165,12 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         const power = grade === 'perfect' ? 1 : grade === 'miss' ? .45 : .72;
         if (s.pendingBursts.length < 3) s.pendingBursts.push({ color: colorHex, count, ringColor: colorHex, side, power, accent });
       },
-      triggerHoldComplete() {
+      triggerHoldComplete(grade='perfect') {
         const s=animState.current;
-        s.flashColor.setHex(0xffd45b);
-        s.flashIntensity=2.1;
-        if(s.pendingBursts.length<3) s.pendingBursts.push({color:0xffbd33,count:14,ringColor:0xffee87,side:0,power:1.17,accent:'release'});
+        const perfect=grade==='perfect', color=perfect?0xffd45b:0x4ade80;
+        s.flashColor.setHex(color);
+        s.flashIntensity=perfect?2.1:1.4;
+        if(s.pendingBursts.length<3) s.pendingBursts.push({color,count:perfect?14:9,ringColor:perfect?0xffee87:0xdcfce7,side:0,power:perfect?1.17:.72,accent:perfect?'release':'good'});
       },
       triggerRestSuccess(demo=false) {
         const s = animState.current;

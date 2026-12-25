@@ -45,6 +45,7 @@ export interface RuntimeTarget {
   status: 'pending' | 'holding' | 'judged';
   grade?: JudgementGrade;
   feedbackLabel?: string;
+  hitOffsetMs?: number;
   heldBeats?: number;
   holdStartedAtSec?: number;
   holdProgress?: number; // 0.0 ~ 1.0
@@ -118,6 +119,11 @@ export interface GameResultData {
   score: number;
   maxScore: number;
   maxCombo: number;
+  /** 音符の見逃しとは別。得点・ボスのHPは変えず、コンボだけ切れる。 */
+  extraTaps?: number;
+  /** 成功した打音・長押し開始のみ。±10ms以内をonTimeとする集計。 */
+  timing?: { early:number;late:number;onTime:number;meanAbsOffsetMs:number;sampleCount:number };
+
   perfectCount: number;
   goodCount: number;
   missCount: number;

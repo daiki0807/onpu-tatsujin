@@ -1,7 +1,6 @@
 import { GameIcon } from './GameIcon';
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { LaneBeamedSvg, NoteSvg } from './NoteSvg';
-import { FeedbackPopup } from '../game/JudgeEngine';
 import { RuntimeTarget, VisualNoteItem } from '../types/music';
 
 export type LaneHitKind = 'perfect' | 'good' | 'release' | 'rest' | 'miss' | 'empty';
@@ -89,6 +88,7 @@ const JudgeTargetFx = React.memo(
             <div className="judge-circle-inner" />
           </div>
 
+          <span className="judge-center-line" aria-hidden="true" style={{left:judgeLineX}}/>
           {bursts.length > 0 && (
             <div
               className="lane-burst-layer"
@@ -147,7 +147,6 @@ interface RhythmLaneProps {
   judgeLineX: number;
   showGuide: boolean;
   isHoldingInput: boolean;
-  popup: FeedbackPopup | null;
   isMobileLayout: boolean;
   /** 判定更新時だけ再描画するための軽量バージョンカウンタ */
   renderTick: number;
@@ -170,7 +169,6 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
   judgeLineX,
   showGuide,
   isHoldingInput,
-  popup,
   isMobileLayout,
 }) => {
 
@@ -405,15 +403,6 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
           })}
         </div>
 
-        {/* 判定はレーン左上の定位置に。譜面・エフェクトとは独立。 */}
-        {popup && (
-          <div
-            className={`judge-popup popup-${popup.grade}`}
-            role="status"
-          >
-            {popup.text}
-          </div>
-        )}
       </div>
     </div>
   );

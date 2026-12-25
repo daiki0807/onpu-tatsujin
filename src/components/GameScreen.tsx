@@ -16,6 +16,7 @@ import { FeedbackPopup, JudgeEngine } from '../game/JudgeEngine';
 import { AppSettings, GameResultData, StageChart } from '../types/music';
 import { LaneFxHandle, RhythmLane } from './RhythmLane';
 import { R, SegText } from './RubyText';
+import { NoteSvg } from './NoteSvg';
 import { TaikoStage3D, TaikoStage3DHandle } from './TaikoStage3D';
 
 interface GameScreenProps {
@@ -179,10 +180,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           if (!blind && !(boss && demo)) taiko3DRef.current?.triggerRestSuccess(demo);
           if (!blind && !demo) laneFxRef.current?.trigger('rest');
         },
-        onHoldComplete: () => {
+        onHoldComplete: (grade) => {
           if (!blind) {
-            taiko3DRef.current?.triggerHoldComplete();
-            laneFxRef.current?.trigger('release');
+            taiko3DRef.current?.triggerHoldComplete(grade);
+            laneFxRef.current?.trigger(grade==='perfect'?'release':'good');
           }
         },
         onRestOops: () => {
@@ -346,10 +347,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           trackedVersion=engine.stateVersion;
           if(boss) cachedFight=judgeFight(boss,engine.targets,false);
         }
-        const nearPerfect = cleanRun && engine.combo > 0 && beat >= chart.totalBeats - 4;
+        const nearPerfect = cleanRun && engine.extraTaps===0 && engine.combo > 0 && beat >= chart.totalBeats - 4;
         if (!boss && !nonBossFinale && beat >= chart.totalBeats && finaleCheckedVersion!==engine.stateVersion) {
           finaleCheckedVersion=engine.stateVersion;
-          nonBossFinale = cleanRun && engine.targets.every(t => t.isTeacher || (t.status === 'judged' && t.grade !== 'miss'));
+          nonBossFinale = cleanRun && engine.extraTaps===0 && engine.targets.every(t => t.isTeacher || (t.status === 'judged' && t.grade !== 'miss'));
         }
         const finale = boss ? bossPhaseRef.current === 'finisher_firing' : nonBossFinale;
         taiko3DRef.current?.setBeatPhase(Math.max(-COUNT_IN_BEATS, beat), blind ? undefined : cue?.action, finale, nearPerfect, justMissed);
@@ -379,7 +380,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
         // 4. ポップアップ表示期限管理
         const activePopup =
-          engine.latestPopup && elapsedSec - engine.latestPopup.createdAtSec < 0.62
+          engine.latestPopup && elapsedSec - engine.latestPopup.createdAtSec < 1.15
             ? engine.latestPopup
             : null;
         const nextPopupId = activePopup?.id ?? -1;
@@ -567,6 +568,17 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   const activeBanner = turnAt(chart, integerBeat);
   const prep = handoffStep(activeBanner, integerBeat);
+  const showCount = bossPhase==='rhythm' && (isCountingIn || prep!==undefined);
+  const nextBlock = showCount && !blind && chart.blocks.find(b=>b.startBeat===(isCountingIn?0:activeBanner?.endBeat));
+  const previewWords = chart.ear ? chart.ear===1 : settings.showGuide;
+  const nextIsRest = previewWords && !!nextBlock && nextBlock.kind.endsWith('_rest');
+  const nextCountHint = isCountingIn
+    ? (boss ? 'まずは おてほんを きこう' : 'リズムにあわせて スタート')
+    : prep===HANDOFF.length-1
+      ? (nextIsRest ? 'はじめは「うん」' : 'つぎの はくから たたこう')
+      : 'つぎは きみのばん';
+  const showJudgment = bossPhase==='rhythm' && !showCount && (!activeBanner || activeBanner.type==='play') && popup;
+  const feedbackMark = showJudgment ? ({perfect:'◎',good:'○',miss:'×',info:''})[showJudgment.grade] : '';
 
   return (
     <div data-intro={intro || undefined} data-hurt={hurt || undefined} data-guardian={boss?.model} data-turn={activeBanner?.type} className={`game-screen game-3d-theme ${boss?"boss-game":""} ${isMobileLayout ? 'game-mobile' : 'game-desktop'}`}>
@@ -644,19 +656,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
           </svg>)}
         </div>}
-        {!boss && activeBanner && !isCountingIn && (
-          <div key={activeBanner.type} className={`turn-banner banner-${activeBanner.type}`}>
-            {chart.original && <b>{roundAt(chart, integerBeat)}/3　</b>}
-            {prep !== undefined ? 'つぎは きみのばん' : activeBanner.type === 'listen' ? (
-              <>
-                <GameIcon name="listen"/> <R k="お手本" r="おてほん" />を きいてね！
-              </>
-            ) : (
-              <><GameIcon name="taiko"/> きみのばん！ まねしてね！</>
-            )}
-          </div>
-        )}
-
         <div className="score-combo-box">
           {!boss && combo >= 10 && <span className="fever-badge"><GameIcon name="sparkle"/> フィーバー！</span>}
           <div className={`combo-pill ${combo >= 5 ? 'combo-hot' : ''}`}>
@@ -674,19 +673,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           <ChargeBanner name={boss.finish} hits={chargeHits} deadline={charge.deadline}
             onTap={()=>handlePressDown()} firing={bossPhase==='finisher_firing'}/>
         )}
-        {prep !== undefined && bossPhase === 'rhythm' && (
-          <div className="count-in-banner response-count" aria-label={`じゅんび：${HANDOFF[prep]}`}>
-            <span className="count-in-sub">じゅんび</span>
-            <strong key={prep} className="count-in-num">{HANDOFF[prep]}</strong>
-          </div>
-        )}
-        {isCountingIn && bossPhase === 'rhythm' && (
-          <div className="count-in-banner">
-            <span className="count-in-sub">{boss ? 'まずは おてほんを きこう！' : 'リズムにあわせて スタート！'}</span>
-            <strong key={countInNumber} className="count-in-num">{countInNumber}</strong>
-          </div>
-        )}
-
         {blind ? (
           <div className="blind-lane">
             {!isCountingIn && prep === undefined && (
@@ -715,13 +701,46 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           judgeLineX={judgeLineX}
           showGuide={chart.ear ? chart.ear===1 : settings.showGuide}
           isHoldingInput={isPressed}
-          popup={bossPhase!=='rhythm' || (popup?.grade==='info' && activeBanner?.type==='listen') || prep!==undefined || isCountingIn ? null : popup}
           isMobileLayout={isMobileLayout}
           renderTick={renderTick}
         />}
       </div>
 
-      {fight && <TurnGuide state={fight} />}
+      {/* カウントと判定は独立した固定欄に置く。流れる譜面を覆わない。 */}
+      <div className="rhythm-status" data-count={showCount || undefined} data-phase={bossPhase}>
+        <div className="rhythm-status-cue">
+          {showCount ? (
+            <div className={'count-in-banner'+(prep!==undefined?' response-count':'')}
+              role="status" aria-label={(prep!==undefined?'じゅんび':'スタート')+'：'+(prep!==undefined?HANDOFF[prep]:countInNumber)}>
+              <span className="count-in-sub">{prep!==undefined?'じゅんび':'スタート'}</span>
+              <strong className="count-in-num">{prep!==undefined?HANDOFF[prep]:countInNumber}</strong>
+            </div>
+          ) : fight ? <TurnGuide state={fight}/> : (
+            <div className="status-turn">
+              {chart.original && <small>{roundAt(chart,integerBeat)}/3</small>}
+              {activeBanner?.type==='listen' ? <><GameIcon name="listen"/> おてほんを きこう</>
+                : activeBanner?.type==='play' ? <><GameIcon name="taiko"/> <span>きみのばん！<small>{blind?'よくきいて たたこう':'まんなかで たたく'}</small></span></>
+                : <><GameIcon name="taiko"/> <span>リズムに あわせよう<small>まんなかで たたく</small></span></>}
+            </div>
+          )}
+        </div>
+        {showCount ? <div className="rhythm-next" aria-label={nextBlock?(previewWords?'つぎの音符：'+nextBlock.guideText:'つぎの おんぷ'):nextCountHint}>
+            {nextBlock ? <div className="rhythm-next-note">
+              <span className="next-note-symbol" aria-hidden="true"><NoteSvg size={30} kind={nextBlock.kind} color="#fff9df" holeFill="#1c2234"/></span>
+              <span><b>{previewWords?<>{isCountingIn && boss?'おてほん：':'つぎ：'}{nextBlock.guideText}</>:'つぎの おんぷ'}</b><small>{nextCountHint}</small></span>
+            </div> : nextCountHint}
+          </div>
+          : bossPhase==='rhythm' && <div className="rhythm-judgment" role="status" data-grade={showJudgment?showJudgment.grade:'none'} aria-label={showJudgment?[feedbackMark,showJudgment.text,showJudgment.detail].filter(Boolean).join(" "):undefined}>
+            {showJudgment && <>
+              <strong className="timing-mark" aria-hidden="true">{feedbackMark}</strong>
+              <div className="timing-label"><b>{showJudgment.text.replace(/[◎○×]/g,'').trim()}</b>
+                {(showJudgment.detail || engine.extraTaps>0) && <small>{showJudgment.detail}
+                  {engine.extraTaps>0 && <>{showJudgment.detail?'・':''}よぶん {engine.extraTaps}</>}</small>}
+              </div>
+            </>}
+            {!showJudgment && engine.extraTaps>0 && <small className="timing-extra-count">よぶんな音 {engine.extraTaps}</small>}
+          </div>}
+      </div>
 
       {/* 下部：Three.js 3D和太鼓ステージ（バチ・提灯・衝撃波・火花） */}
       <TaikoStage3D

@@ -254,11 +254,11 @@ export const LaneBeamedSvg: React.FC<LaneBeamedSvgProps> = ({
               strokeWidth="3.2"
             />
             <ellipse
-              cx={cx - 2}
+              cx={cx}
               cy={cy + 2}
               rx={rx}
               ry={ry}
-              transform={`rotate(-22 ${cx - 2} ${cy + 2})`}
+              transform={`rotate(-22 ${cx} ${cy + 2})`}
               fill="#1e293b"
             />
             <line

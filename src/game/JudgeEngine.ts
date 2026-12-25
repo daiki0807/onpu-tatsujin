@@ -25,7 +25,7 @@ export function getJudgeWindows(mode: JudgeMode, spacingSec = Infinity, holdDura
   // even if a preceding note was missed or the same pad was struck twice.
   const easy = mode !== 'normal';
   return {
-    perfectSec: Math.min(easy ? .14 : .095, spacingSec * (easy ? .33 : .26), holdDurationSec * .09),
+    perfectSec: Math.min(easy ? .045 : .035, spacingSec * (easy ? .33 : .26), holdDurationSec * .09),
     goodSec: Math.min(easy ? .245 : .175, spacingSec * (easy ? .49 : .45), holdDurationSec * .18),
   };
 }
@@ -160,12 +160,23 @@ export interface FeedbackPopup {
   text: string;
   grade: JudgementGrade | 'info';
   createdAtSec: number;
+  detail?: string;
+  /** 実際の打点との差。負の値は早い、正の値は遅い。入力のない判定には付けない。 */
+  timingOffsetMs?: number;
+  outcome?: 'hit'|'hold-start'|'hold-complete'|'miss'|'extra'|'rest';
 }
+type FeedbackDetails=Pick<FeedbackPopup,'detail'|'timingOffsetMs'|'outcome'>;
+
+function timingText(offsetMs:number):string {
+  const ms=Math.round(Math.abs(offsetMs));
+  return ms===0 ? '0ms・ぴったり' : ms+'ms '+(offsetMs<0?'はやい':'おそい');
+}
+
 
 export interface JudgeVisualCallbacks {
   onHit?: (grade: JudgementGrade | 'neutral') => void;
   onRestSuccess?: (demo?: boolean) => void;
-  onHoldComplete?: () => void;
+  onHoldComplete?: (grade: 'perfect'|'good') => void;
   onRestOops?: () => void;
   onHoldStateChange?: (holding: boolean, demo?: boolean) => void;
 }
@@ -191,6 +202,7 @@ export class JudgeEngine {
   public score = 0;
   public combo = 0;
   public maxCombo = 0;
+  public extraTaps=0;
   public latestPopup: FeedbackPopup | null = null;
   public stateVersion = 0;
   private popupSeq = 1;
@@ -233,17 +245,18 @@ export class JudgeEngine {
     }
   }
 
-  private pushPopup(text: string, grade: JudgementGrade | 'info', sec: number): void {
+  private pushPopup(text: string, grade: JudgementGrade | 'info', sec: number, details:FeedbackDetails={}): void {
     this.latestPopup = {
       id: this.popupSeq++,
       text,
       grade,
       createdAtSec: sec,
+      ...details,
     };
     this.stateVersion += 1;
   }
 
-  private recordResult(target: RuntimeTarget, grade: JudgementGrade, label: string, sec: number): void {
+  private recordResult(target: RuntimeTarget, grade: JudgementGrade, label: string, sec: number, details:FeedbackDetails={}): void {
     target.status = 'judged';
     target.grade = grade;
     target.feedbackLabel = label;
@@ -265,7 +278,7 @@ export class JudgeEngine {
     } else {
       this.combo = 0;
     }
-    this.pushPopup(label, grade, sec);
+    this.pushPopup(label, grade, sec,details);
   }
 
   /** 音声時計で先生のお手本を予約。描画処理からは発音しない。 */
@@ -287,7 +300,7 @@ export class JudgeEngine {
   public handlePressDown(elapsedSec: number): void {
     if (!Number.isFinite(elapsedSec)) return;
     const turn=turnAt(this.chart,elapsedSec/this.secPerBeat+EPSILON);
-    const outsidePlay=(this.chart.banners?.length && turn?.type!=='play') || elapsedSec<0;
+    const outsidePlay=(this.chart.banners?.length && turn?.type!=='play') || elapsedSec<0 || elapsedSec>=this.chart.totalBeats*this.secPerBeat;
     let opening:RuntimeTarget|undefined;
     if(outsidePlay){
       const firstBeat=turn?.type==='prepare' && turnAt(this.chart,turn.endBeat)?.type==='play'
@@ -321,50 +334,80 @@ export class JudgeEngine {
       this.settleBeforeInput(target,elapsedSec);
       const perfect=closestDiff<=this.windows.get(target.id)!.perfectSec+EPSILON;
       const grade=perfect?'perfect':'good';
+      const offsetMs=(elapsedSec-target.startBeat*this.secPerBeat)*1000;
+      target.hitOffsetMs=offsetMs;
       if (target.action==='tap') {
         soundEngine.playTaikoDon();
         if(perfect) soundEngine.playPerfectSparkle(this.combo+1);
         this.callbacks.onHit?.(grade);
-        const relation=elapsedSec<target.startBeat*this.secPerBeat?'少しはやい':'少しおそい';
-        this.recordResult(target,grade,perfect?'バッチリ！◎':'いいね！○（'+relation+'）',elapsedSec);
+        const relation=offsetMs<0?'すこし はやい':'すこし おそい';
+        this.recordResult(target,grade,perfect?'ぴったり！':relation,elapsedSec,
+          {outcome:'hit',timingOffsetMs:offsetMs,detail:timingText(offsetMs)});
       } else {
         target.status='holding';
         target.holdStartedAtSec=elapsedSec;
         target.holdProgress=.08;
-        target.grade=grade;
         this.activeHold=target;
         soundEngine.startHoldTone(false);
-        this.callbacks.onHit?.(grade);
+        this.callbacks.onHit?.('neutral');
         this.callbacks.onHoldStateChange?.(true);
-        this.pushPopup('ながおし中…','info',elapsedSec);
+        this.pushPopup('ながおし中…','info',elapsedSec,
+          {outcome:'hold-start',timingOffsetMs:offsetMs,detail:timingText(offsetMs)});
       }
       return;
     }
 
-    if(!target && !outsidePlay){
-      for(const t of this.playerTargets){
-        if(t.action!=='rest'||t.status!=='pending') continue;
-        const start=t.startBeat*this.secPerBeat;
-        const deadline=this.restDeadlines.get(t.id)!;
-        if(elapsedSec>=start-EPSILON && elapsedSec<deadline-EPSILON){
-          this.settleBeforeInput(t,elapsedSec);
-          soundEngine.playRestOops();
-          this.callbacks.onRestOops?.();
-          this.recordResult(t,'miss','おやすみ中！',elapsedSec);
-          return;
+    if(!outsidePlay){
+      if(!target){
+        for(const t of this.playerTargets){
+          if(t.action!=='rest') continue;
+          const start=t.startBeat*this.secPerBeat;
+          const deadline=this.restDeadlines.get(t.id)!;
+          if(elapsedSec>=start-EPSILON && elapsedSec<deadline-EPSILON){
+            if(t.status==='pending'){
+              this.settleBeforeInput(t,elapsedSec);
+              soundEngine.playRestOops();
+              this.callbacks.onRestOops?.();
+              this.recordResult(t,'miss','おやすみ中！',elapsedSec,{outcome:'rest',detail:'ここは たたかない'});
+              return;
+            }
+            this.recordExtra('おやすみ中の よぶんな音',elapsedSec);
+            return;
+          }
         }
       }
-      const pending=this.playerTargets.filter(t=>t.action!=='rest' && t.status==='pending'
-        && (!turn || (t.startBeat>=turn.startBeat && t.startBeat<turn.endBeat)));
+      if(target){
+        this.recordExtra(target.status==='holding'?'ながおし中の よぶんな音':target.grade==='miss'?'もう はんていしたよ':'もう たたいたよ',elapsedSec,target);
+        return;
+      }
+      // The closest actual attack (even if already judged) gives honest
+      // early/late feedback. Don't redirect an extra tap to a future note.
       let nearby:RuntimeTarget|undefined, nearest=.35;
-      for(const t of pending){
+      for(const t of this.playerTargets){
+        if(t.action==='rest'||(turn&&(t.startBeat<turn.startBeat||t.startBeat>=turn.endBeat))) continue;
         const diff=Math.abs(elapsedSec-t.startBeat*this.secPerBeat);
         if(diff<nearest){nearby=t;nearest=diff}
       }
-      if(nearby) this.pushPopup(elapsedSec<nearby.startBeat*this.secPerBeat?'はやいよ！':'おそいよ！','info',elapsedSec);
+      const label=nearby
+        ? elapsedSec<nearby.startBeat*this.secPerBeat?'はやすぎ':'おそすぎ'
+        : 'よぶんな音';
+      this.recordExtra(label,elapsedSec,nearby);
+      return;
     }
     soundEngine.playTaikoDon();
     this.callbacks.onHit?.('neutral');
+  }
+
+  private recordExtra(label:string,elapsedSec:number,target?:RuntimeTarget):void {
+    this.extraTaps++;
+    this.combo=0;
+    const offsetMs=target?(elapsedSec-target.startBeat*this.secPerBeat)*1000:undefined;
+    this.pushPopup(label,'miss',elapsedSec,{
+      outcome:'extra',timingOffsetMs:offsetMs,
+      detail:(offsetMs===undefined?'':timingText(offsetMs)+'・')+'得点なし',
+    });
+    soundEngine.playTaikoDon();
+    this.callbacks.onHit?.('miss');
   }
 
   private finishHold(t:RuntimeTarget,elapsedSec:number):void {
@@ -375,15 +418,22 @@ export class JudgeEngine {
     t.holdProgress=Math.min(1,ratio);
     if(this.activeHold===t) this.activeHold=undefined;
     this.callbacks.onHoldStateChange?.(false);
+    const timingOffsetMs=t.hitOffsetMs;
+    const detail=held.toFixed(2)+' / '+t.durationBeats+' はく'+
+      (timingOffsetMs===undefined?'':'・'+timingText(timingOffsetMs));
+    const details={outcome:'hold-complete' as const,timingOffsetMs,detail};
     if(ratio+EPSILON>=HOLD_GOOD_RATIO){
+      const perfect=Math.abs((timingOffsetMs??0)/1000)<=this.windows.get(t.id)!.perfectSec+EPSILON
+        && ratio+EPSILON>=HOLD_PERFECT_RATIO;
+      const grade=perfect?'perfect':'good';
       soundEngine.stopHoldTone(true);
-      soundEngine.playPerfectSparkle(this.combo+1,true);
-      this.callbacks.onHoldComplete?.();
-      const perfect=t.grade==='perfect' && ratio+EPSILON>=HOLD_PERFECT_RATIO;
-      this.recordResult(t,perfect?'perfect':'good',perfect?'バッチリのばせた！◎':'のばせた！○',elapsedSec);
+      if(perfect)soundEngine.playPerfectSparkle(this.combo+1,true);
+      this.callbacks.onHoldComplete?.(grade);
+      this.recordResult(t,grade,perfect?'ぴったり のばせた！':
+        ratio+EPSILON<HOLD_PERFECT_RATIO?'もうすこし のばそう':'のばせた！',elapsedSec,details);
     } else {
       soundEngine.stopHoldTone(false);
-      this.recordResult(t,'miss','もっと のばそう！',elapsedSec);
+      this.recordResult(t,'miss','もっと のばそう！',elapsedSec,details);
     }
   }
 
@@ -397,11 +447,11 @@ export class JudgeEngine {
     if(t.action==='rest'){
       if(finalizedSec+EPSILON>=this.restDeadlines.get(t.id)!){
         this.callbacks.onRestSuccess?.();
-        this.recordResult(t,'perfect','うん！◎',elapsedSec);
+        this.recordResult(t,'perfect','うん！',elapsedSec,{outcome:'rest',detail:'ちゃんと まてた'});
         return true;
       }
     } else if(finalizedSec>t.startBeat*this.secPerBeat+this.windows.get(t.id)!.goodSec+EPSILON){
-      this.recordResult(t,'miss','ドンマイ！',elapsedSec);
+      this.recordResult(t,'miss','たたけなかった',elapsedSec,{outcome:'miss',detail:'音符の時刻を すぎたよ'});
       return true;
     }
     return false;
@@ -524,6 +574,17 @@ export class JudgeEngine {
       }
     }
 
+    // Report only observed successful strikes (including hold starts), not
+    // rests, missing strikes, or extraneous touches; this is not a full-run score.
+    const offsets=this.playerTargets.filter(t=>t.status==='judged' && t.grade!=='miss' && Number.isFinite(t.hitOffsetMs)).map(t=>t.hitOffsetMs!);
+    const timing=offsets.length?{
+      early:offsets.filter(ms=>ms< -10).length,
+      late:offsets.filter(ms=>ms>10).length,
+      onTime:offsets.filter(ms=>Math.abs(ms)<=10).length,
+      meanAbsOffsetMs:Math.round(offsets.reduce((sum,ms)=>sum+Math.abs(ms),0)/offsets.length),
+      sampleCount:offsets.length,
+    }:undefined;
+
     const guardian=guardianOf(this.chart);
     return {
       fight:guardian ? judgeFight(guardian,this.targets,true) : undefined,
@@ -537,6 +598,8 @@ export class JudgeEngine {
       score: this.score,
       maxScore: Math.max(100, playerTargetTotal * 100),
       maxCombo: this.maxCombo,
+      extraTaps:this.extraTaps,
+      timing,
       perfectCount,
       goodCount,
       missCount,

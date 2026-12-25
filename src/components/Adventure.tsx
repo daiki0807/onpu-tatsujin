@@ -52,7 +52,7 @@ function Journey({p,play,judgeMode='easy',onJudgeMode}:{p:Progress;play:Play;jud
   const place=Math.min(p.cleared,stops.length-1);
   return <>
     <h2 className="island-heading">おまつりの道　<small className="journey-count">れんしゅう {p.cleared}/6　ボス {p.bossWins}/{roster.length}</small></h2>
-    <p className="island-guide">島をタップして れんしゅう！　65％で つぎの島へ</p>
+    <p className="island-guide">島をタップして れんしゅう！　得点65％で つぎの島へ</p>
     <IslandMap p={p} play={i=>play(adventureChart(i))}/>
     <h2 className="boss-roster">{!next?'神級クリア！ おんぷの達人！':'ボスと たいけつ'}</h2>
     <div className="guardian-list">
@@ -81,7 +81,7 @@ function Journey({p,play,judgeMode='easy',onJudgeMode}:{p:Progress;play:Play;jud
         <button type="button" aria-pressed={judgeMode==='easy'} onClick={()=>onJudgeMode?.('easy')}>やさしい</button>
         <button type="button" aria-pressed={judgeMode==='normal'} onClick={()=>onJudgeMode?.('normal')}>ふつう</button>
       </div>
-      <small>{judgeMode==='easy'?'少しずれても せいこうしやすいよ。':'ぴったりの リズムを めざそう。'}<br/>◎ ばっちり　○ せいこう　× ミス</small>
+      <small>{judgeMode==='easy'?'○はすこし ずれても せいこう。':'やさしい よりも はんていが せまいよ。'}<br/>◎ ぴったり　○ はんてい内　× ミス</small>
     </div>}
     {open ? <button className="boss-entry" onClick={()=>play(g.chart)}>
       <GameIcon name={choice===0?'oni':g.chart.icon}/> {g.secretBoss?'神級 ':g.finalBoss?'激ムズ ':''}{g.name}と たいけつ！　<GameIcon name="play"/>
@@ -92,7 +92,7 @@ function Journey({p,play,judgeMode='easy',onJudgeMode}:{p:Progress;play:Play;jud
       </button> :
       <button className="boss-entry training" onClick={()=>play(adventureChart(place))}>
         {place+1}　{stops[place][1]}を れんしゅう <GameIcon name="play"/>
-        <small>{choice+1}「{stops[choice]?.[1]}」まで 順に65％で {g.finalBoss && '激ムズ '}{g.name}と たいけつ！</small>
+        <small>{choice+1}「{stops[choice]?.[1]}」まで 順に得点65％で {g.finalBoss && '激ムズ '}{g.name}と たいけつ！</small>
       </button>}
   </>;
 }

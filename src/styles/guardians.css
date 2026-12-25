@@ -118,3 +118,10 @@
 .adventure main .boss-judge-settings button{flex:1;border-radius:10px;min-height:40px;background:#342b49;color:#fff;border:1px solid #a17b57;font-size:.86rem;font-weight:800}
 .adventure main .boss-judge-settings button[aria-pressed=true]{background:#ffe3a2;color:#422c17;border-color:#fff3d1}
 .boss-judge-settings small{grid-column:1/-1;font-size:.75rem;line-height:1.4;text-align:center;color:#fff1d4}
+
+.timing-result-note{display:grid;gap:.35rem;text-align:center;margin:0 .25rem .8rem;padding:.5rem .65rem;color:#62462e;font-size:.78rem;font-weight:750;background:#fff5df;border:1px solid #eed8ad;border-radius:12px;line-height:1.5}
+.timing-result-note strong{color:#9a3426;font-size:.9rem}
+
+.timing-result-details{border-top:1px solid #e9d4b1;padding-top:.35rem;text-align:left;font-weight:550}
+.timing-result-details summary{cursor:pointer;text-align:center;color:#725025;font-weight:800}
+.timing-result-details span{display:block;padding:.25rem .2rem;font-size:.75rem}

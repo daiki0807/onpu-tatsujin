@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {build} from 'esbuild';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+const {outputFiles}=await build({stdin:{contents:`export {ResultScreen} from './src/components/ResultScreen';export {PRACTICE_CHARTS} from './src/data/practiceCharts';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',write:false,external:['react','react/jsx-runtime'],loader:{'.webp':'empty','.png':'empty','.css':'empty'}});
+const mod={exports:{}};new Function('module','exports','require',outputFiles[0].text)(mod,mod.exports,createRequire(import.meta.url));
+const {ResultScreen,PRACTICE_CHARTS}=mod.exports;
+const base={chart:PRACTICE_CHARTS[0],score:800,maxScore:800,perfectCount:8,goodCount:0,missCount:0,maxCombo:8,holds:[],rests:0,taps:8,statsByKind:{quarter:{kind:'quarter',total:8,perfect:8,good:0,miss:0}},timing:{early:2,late:1,onTime:5,meanAbsOffsetMs:16,sampleCount:8}};
+const render=result=>renderToStaticMarkup(React.createElement(ResultScreen,{result,level:1,adventure:false,furigana:true}));
+const clean=render(base);assert(clean.includes('フルコンボ！'));assert(clean.includes('◎ ぴったり'));assert(clean.includes('平均ずれ：16ms'));
+const extra=render({...base,extraTaps:2,maxCombo:3});assert(!extra.includes('フルコンボ！'));assert(extra.includes('よぶんな打音：2回'));assert(extra.includes('80%'));
+const near=render({...base,score:760,perfectCount:7,goodCount:1,statsByKind:{quarter:{kind:'quarter',total:8,perfect:7,good:1,miss:0}}});assert(near.includes('○ せいこう'));assert(!near.includes('grade-s">◎ ぴったり'));
+const miss=render({...base,score:700,perfectCount:7,missCount:1,statsByKind:{quarter:{kind:'quarter',total:8,perfect:7,good:0,miss:1}}});assert(miss.includes('△ あとすこし'));assert(!miss.includes('フルコンボ！'));
+console.log('Results: extras are visible, no false full combo, successful tolerance distinct from perfect, timing detail provided');
