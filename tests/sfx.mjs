@@ -23,7 +23,7 @@ globalThis.fetch=async(url)=>{
 assert.equal(sfxBank.play(ctx,{},'thunder',{maxDuration:1}),false);   // 読み込み前は合成音に任せる
 sfxBank.preloadAll(ctx);
 await new Promise(r=>setTimeout(r,20));
-const wavIds=['taiko','marimba','clap','clap2','dondon_finisher'];
+const wavIds=['taiko','marimba','clap','clap2','dondon_finisher','nobiru_finisher','tatamaru_finisher','takoking_finisher','goro_finisher','ryuga_finisher','tsukikage_finisher'];
 for(const id of SFX_IDS) {
   assert.ok(requested.includes('http://localhost/sfx/'+id+'.'+(wavIds.includes(id)?'wav':'mp3')),id+' extension');
 }
@@ -33,4 +33,10 @@ for(const id of SFX_IDS) {
   assert.equal(track.length,1);
   assert.ok(Math.abs(track[0].stopped-3.67)<1e-9);
 }
+let disconnected=false;
+assert.equal(sfxBank.play(ctx,{},'goro_finisher',{atTime:3},()=>{disconnected=true}),true);
+assert.equal(made.at(-1).stopped,0,'do not schedule a stop on a full-length finisher');
+assert.equal(disconnected,false);
+made.at(-1).onended();
+assert.equal(disconnected,true,'clean up when the full sample has actually ended');
 console.log('SFX: all',SFX_IDS.length,'samples start before they are stopped');

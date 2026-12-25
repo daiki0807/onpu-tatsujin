@@ -2,7 +2,16 @@
  * 打音と効果音（public/sfx）の非同期プリロード＆再生バンク
  * 読み込み失敗時や未完了時は false を返し、Web Audio 合成音へフォールバックする
  */
-const WAV_IDS = ['taiko', 'marimba', 'clap', 'clap2', 'dondon_finisher'] as const;
+const FINISHER_IDS = [
+  'dondon_finisher', 'nobiru_finisher', 'tatamaru_finisher', 'takoking_finisher',
+  'goro_finisher', 'ryuga_finisher', 'tsukikage_finisher',
+] as const;
+
+export function finisherSfxId(model?: string) {
+  return FINISHER_IDS.find(id => id === `${model}_finisher`);
+}
+
+const WAV_IDS = ['taiko', 'marimba', 'clap', 'clap2', ...FINISHER_IDS] as const;
 export const SFX_IDS = [
   ...WAV_IDS,
   'sword_slash',
@@ -76,7 +85,8 @@ class SfxBank {
     ctx: AudioContext,
     dest: AudioNode,
     id: SfxId,
-    opts: PlaySfxOptions = {}
+    opts: PlaySfxOptions = {},
+    onEnded?: () => void
   ): boolean {
     const buffer = this.buffers.get(id);
     if (!buffer) {
@@ -97,6 +107,7 @@ class SfxBank {
 
       src.connect(gain);
       gain.connect(dest);
+      if (onEnded) src.onended = onEnded;
       src.start(startAt);
 
       if (opts.maxDuration && opts.maxDuration > 0.04) {
