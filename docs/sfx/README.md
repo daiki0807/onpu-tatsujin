@@ -6,7 +6,7 @@ Sound generated the isolated taiko, marimba and hand clap effects. The WAV files
 
 `dondon_finisher.wav` is a procedurally synthesized, non-musical firework sound made specifically for Dondon's finisher (approved version 2). It is mono 44.1 kHz, 16-bit PCM, 1.72 seconds; the report begins at 0.480 seconds to match the animation. Its peak is -7 dBFS. No external samples were used. The existing shared firework, boom, and instrument sounds are unchanged.
 
-The remaining six finishers use original procedural effects in the same 44.1 kHz, mono, PCM16 format. They are played at their original speed from launch, with the main action at 0.480 seconds. If a dedicated buffer is not available, the game plays its previous combination of effects.
+The remaining six finishers use original procedural effects in the same 44.1 kHz, mono, PCM16 format. They are played at their original speed from launch, with the main action at 0.480 seconds. Each dedicated WAV plays alone, without extra drums, chimes or hall reverb. The results screen keeps its visual timing and waits for the tail before sounding its fanfare. If a dedicated buffer is not available, the game plays its previous combination of effects.
 
 | File | Finisher | Duration |
 |---|---|---|

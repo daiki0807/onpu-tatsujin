@@ -15,6 +15,8 @@ class SoundEngine {
   private taikoDriveCurve: Float32Array<ArrayBuffer> | null = null;
   private masterBus: GainNode | null = null;
   private output: AudioNode | null = null;
+  private regularMix: GainNode | null = null;
+  private activeFinisher: { source: AudioScheduledSourceNode; after?: () => void } | null = null;
   private reverbSend: GainNode | null = null;
   private alternateClap = false;
   private instrument: InstrumentType = 'taiko';
@@ -59,14 +61,11 @@ class SoundEngine {
     if (!this.masterBus) return false;
     const bus = ctx.createGain();
     this.connectOutput(bus, wetAmount);
-    // ゴロウの遠雷は3秒以上続く。専用音は固定タイマーで切らず、再生終了時に接続を外す。
-    const onEnded = id.endsWith('_finisher') ? () => bus.disconnect() : undefined;
-    const played = sfxBank.play(ctx, bus, id, opts, onEnded);
+    const played = sfxBank.play(ctx, bus, id, opts);
     if (!played) {
       bus.disconnect();
       return false;
     }
-    if (onEnded) return true;
     const cleanMs = Math.ceil(((opts.maxDuration ?? 2.6) + 0.6) * 1000);
     window.setTimeout(() => {
       try {
@@ -89,9 +88,12 @@ class SoundEngine {
     compressor.connect(ctx.destination);
     this.output = compressor;
 
+    // チャージ音の余韻も含め、通常音だけを必殺技中に消せるようにする。
+    this.regularMix = ctx.createGain();
+    this.regularMix.connect(compressor);
     const dryMaster = ctx.createGain();
     dryMaster.gain.setValueAtTime(0.92, ctx.currentTime);
-    dryMaster.connect(compressor);
+    dryMaster.connect(this.regularMix);
 
     // 1.35秒の温かな木造音楽ホール風ステレオ・インパルス応答を生成
     const irLength = Math.floor(ctx.sampleRate * 1.35);
@@ -120,7 +122,7 @@ class SoundEngine {
     reverbSend.gain.setValueAtTime(0.32, ctx.currentTime);
     reverbSend.connect(convolver);
     convolver.connect(wetFilter);
-    wetFilter.connect(compressor);
+    wetFilter.connect(this.regularMix);
 
     this.masterBus = dryMaster;
     this.reverbSend = reverbSend;
@@ -1209,11 +1211,58 @@ class SoundEngine {
     });
   }
 
+  public get finisherPlaying(): boolean { return this.activeFinisher !== null; }
+
+  public afterFinisher(callback: () => void): () => void {
+    const run = this.activeFinisher;
+    if (!run) { callback(); return () => {}; }
+    run.after = callback;
+    return () => { if (run.after === callback) run.after = undefined; };
+  }
+
+  private setRegularMix(volume: number, at: number): void {
+    const gain = this.regularMix?.gain;
+    if (!gain) return;
+    gain.cancelScheduledValues(at);
+    gain.setValueAtTime(gain.value, at);
+    gain.linearRampToValueAtTime(volume, at + .005);
+  }
+
+  public stopFinisher(): void {
+    const run = this.activeFinisher;
+    if (!run) return;
+    this.activeFinisher = null;
+    run.source.disconnect();
+    run.source.stop();
+    this.setRegularMix(1, this.getContext().currentTime);
+  }
+
+  private playDedicatedFinisher(ctx: AudioContext, t: number, id: SfxId): boolean {
+    if (this.activeFinisher) return true;
+    if (!this.output) return false;
+    const track: AudioScheduledSourceNode[] = [];
+    const played = sfxBank.play(ctx, this.output, id, { volume: .92, rate: 1, atTime: t, track }, () => {
+      track[0].disconnect();
+      const run = this.activeFinisher;
+      if (run?.source !== track[0]) return;
+      this.activeFinisher = null;
+      this.setRegularMix(1, ctx.currentTime);
+      run.after?.();
+    });
+    if (!played) return false;
+    this.activeFinisher = { source: track[0] };
+    this.setRegularMix(0, t);
+    return true;
+  }
+
   /**
    * とどめの必殺技発動音：発射音（0秒）＋着弾爆発（IMPACT_MS後）の2段構成・全7ボス個別化
    */
   public playBossFinisher(model?: string): void {
     this.cue((ctx, t) => {
+      const dedicated = finisherSfxId(model);
+      if (dedicated && this.playDedicatedFinisher(ctx, t, dedicated)) return;
+      // 専用音が未準備の時だけ、従来の打音・チャイム・各ボスの効果音を使う。
       const impact = t + IMPACT_MS / 1000;
 
       // 共通：超重低音の宮太鼓サブドロップ
@@ -1240,59 +1289,55 @@ class SoundEngine {
       this.playTaikoDon(impact, true);
       this.playTaikoDon(impact + 0.065, false);
 
-      // 専用音は発射から余韻までの1本。読み込みが間に合わなければ従来の演出を使う。
-      const dedicated = finisherSfxId(model);
-      if (!dedicated || !this.playSfx(dedicated, { volume: 1, rate: 1, atTime: t }, 0.06)) {
-        switch (model) {
-          case 'tatamaru':
-            // つむじかぜ：高速3連斬撃ラッシュ → 着弾で大太刀一閃＋金属閃光＋重撃！
-            this.playSfx('swish', { volume: 0.72, rate: 1.08, atTime: t }, 0.16);
-            this.playSfx('sword_slash', { volume: 0.78, rate: 1.05, atTime: t + 0.13 }, 0.2);
-            this.playSfx('sword_slash', { volume: 0.86, rate: 1.24, atTime: t + 0.26 }, 0.2);
-            this.playSfx('sword_slash_heavy', { volume: 1.0, rate: 0.96, atTime: impact - 0.02 }, 0.26);
-            this.playSfx('parry', { volume: 0.65, rate: 1.32, atTime: impact + 0.02 }, 0.34);
-            this.playSfx('boom', { volume: 0.78, rate: 1.02, atTime: impact }, 0.32);
-            break;
-          case 'nobiru':
-            // ひかり玉：魔力収束 → 閃光爆発
-            this.playSfx('spell', { volume: 0.82, rate: 1.12, atTime: t }, 0.3);
-            this.playSfx('sword_draw', { volume: 0.55, rate: 1.32, atTime: t + 0.08 }, 0.28);
-            this.playSfx('spell', { volume: 0.88, rate: 0.88, atTime: impact }, 0.38);
-            this.playSfx('boom', { volume: 0.82, rate: 0.96, atTime: impact }, 0.34);
-            break;
-          case 'takoking':
-            // 大波がえし：うねり → 大波クラッシュ＆重低音
-            this.playSfx('swish', { volume: 0.72, rate: 0.78, atTime: t }, 0.22);
-            this.playSfx('wave', { volume: 0.98, rate: 0.94, atTime: impact - 0.06 }, 0.36);
-            this.playSfx('boom', { volume: 0.85, rate: 0.88, atTime: impact }, 0.32);
-            break;
-          case 'goro':
-            // いなずま返し：帯電 → 落雷直撃クラック＆雷鳴
-            this.playSfx('sword_draw', { volume: 0.62, rate: 1.35, atTime: t }, 0.24);
-            this.playSfx('thunder', { volume: 1.0, rate: 1.0, atTime: impact - 0.04, maxDuration: 1.85 }, 0.36);
-            this.playSfx('parry', { volume: 0.55, rate: 1.5, atTime: impact }, 0.28);
-            this.playSfx('boom', { volume: 0.82, rate: 0.95, atTime: impact }, 0.3);
-            break;
-          case 'tsukikage':
-            this.playSfx('spell', { volume:.8,rate:1.3,atTime:t },.3);
-            this.playSfx('gong', { volume:.9,rate:.84,atTime:impact },.44);
-            this.playSfx('firework', { volume:.9,rate:1.1,atTime:impact+.08 },.36);
-            break;
-          case 'ryuga':
-            // でんせつの大合奏：龍の咆哮＋抜刀 → 銅鑼＋特大花火＋大爆発！
-            this.playSfx('roar', { volume: 0.9, rate: 0.86, atTime: t }, 0.34);
-            this.playSfx('sword_draw', { volume: 0.62, rate: 1.0, atTime: t + 0.06 }, 0.28);
-            this.playSfx('gong', { volume: 0.95, rate: 0.92, atTime: impact }, 0.44);
-            this.playSfx('firework', { volume: 0.78, rate: 0.95, atTime: impact + 0.05 }, 0.36);
-            this.playSfx('boom', { volume: 0.92, rate: 0.86, atTime: impact }, 0.35);
-            break;
-          default:
-            // ドンドン（おまつり花火）：打ち上げ → 尺玉炸裂＋重撃
-            this.playSfx('swish', { volume: 0.68, rate: 0.9, atTime: t }, 0.2);
-            this.playSfx('firework', { volume: 0.96, rate: 0.96, atTime: impact - 0.02 }, 0.38);
-            this.playSfx('boom', { volume: 0.88, rate: 0.92, atTime: impact }, 0.32);
-            break;
-        }
+      switch (model) {
+        case 'tatamaru':
+          // つむじかぜ：高速3連斬撃ラッシュ → 着弾で大太刀一閃＋金属閃光＋重撃！
+          this.playSfx('swish', { volume: 0.72, rate: 1.08, atTime: t }, 0.16);
+          this.playSfx('sword_slash', { volume: 0.78, rate: 1.05, atTime: t + 0.13 }, 0.2);
+          this.playSfx('sword_slash', { volume: 0.86, rate: 1.24, atTime: t + 0.26 }, 0.2);
+          this.playSfx('sword_slash_heavy', { volume: 1.0, rate: 0.96, atTime: impact - 0.02 }, 0.26);
+          this.playSfx('parry', { volume: 0.65, rate: 1.32, atTime: impact + 0.02 }, 0.34);
+          this.playSfx('boom', { volume: 0.78, rate: 1.02, atTime: impact }, 0.32);
+          break;
+        case 'nobiru':
+          // ひかり玉：魔力収束 → 閃光爆発
+          this.playSfx('spell', { volume: 0.82, rate: 1.12, atTime: t }, 0.3);
+          this.playSfx('sword_draw', { volume: 0.55, rate: 1.32, atTime: t + 0.08 }, 0.28);
+          this.playSfx('spell', { volume: 0.88, rate: 0.88, atTime: impact }, 0.38);
+          this.playSfx('boom', { volume: 0.82, rate: 0.96, atTime: impact }, 0.34);
+          break;
+        case 'takoking':
+          // 大波がえし：うねり → 大波クラッシュ＆重低音
+          this.playSfx('swish', { volume: 0.72, rate: 0.78, atTime: t }, 0.22);
+          this.playSfx('wave', { volume: 0.98, rate: 0.94, atTime: impact - 0.06 }, 0.36);
+          this.playSfx('boom', { volume: 0.85, rate: 0.88, atTime: impact }, 0.32);
+          break;
+        case 'goro':
+          // いなずま返し：帯電 → 落雷直撃クラック＆雷鳴
+          this.playSfx('sword_draw', { volume: 0.62, rate: 1.35, atTime: t }, 0.24);
+          this.playSfx('thunder', { volume: 1.0, rate: 1.0, atTime: impact - 0.04, maxDuration: 1.85 }, 0.36);
+          this.playSfx('parry', { volume: 0.55, rate: 1.5, atTime: impact }, 0.28);
+          this.playSfx('boom', { volume: 0.82, rate: 0.95, atTime: impact }, 0.3);
+          break;
+        case 'tsukikage':
+          this.playSfx('spell', { volume:.8,rate:1.3,atTime:t },.3);
+          this.playSfx('gong', { volume:.9,rate:.84,atTime:impact },.44);
+          this.playSfx('firework', { volume:.9,rate:1.1,atTime:impact+.08 },.36);
+          break;
+        case 'ryuga':
+          // でんせつの大合奏：龍の咆哮＋抜刀 → 銅鑼＋特大花火＋大爆発！
+          this.playSfx('roar', { volume: 0.9, rate: 0.86, atTime: t }, 0.34);
+          this.playSfx('sword_draw', { volume: 0.62, rate: 1.0, atTime: t + 0.06 }, 0.28);
+          this.playSfx('gong', { volume: 0.95, rate: 0.92, atTime: impact }, 0.44);
+          this.playSfx('firework', { volume: 0.78, rate: 0.95, atTime: impact + 0.05 }, 0.36);
+          this.playSfx('boom', { volume: 0.92, rate: 0.86, atTime: impact }, 0.35);
+          break;
+        default:
+          // ドンドン（おまつり花火）：打ち上げ → 尺玉炸裂＋重撃
+          this.playSfx('swish', { volume: 0.68, rate: 0.9, atTime: t }, 0.2);
+          this.playSfx('firework', { volume: 0.96, rate: 0.96, atTime: impact - 0.02 }, 0.38);
+          this.playSfx('boom', { volume: 0.88, rate: 0.92, atTime: impact }, 0.32);
+          break;
       }
 
       // ヨナ抜き音階の華やかな駆け上がりチャイム

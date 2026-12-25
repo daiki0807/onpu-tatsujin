@@ -46,6 +46,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     let frameId = 0;
     let finished = false;
     let lastTick = 0;
+    let cancelFanfare = () => {};
     const start = performance.now();
     const reduced = prefersReducedMotion();
     const showScore = (score:number) => {
@@ -57,7 +58,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       setStage(instant ? 'instant' : 'stamped');
       if (!finished) {
         finished = true;
-        soundEngine.playResultFanfare(highRank, fullCombo, result.reward?.up, !!boss?.won);
+        cancelFanfare = soundEngine.afterFinisher(() =>
+          soundEngine.playResultFanfare(highRank, fullCombo, result.reward?.up, !!boss?.won));
       }
     };
     skip.current = () => finish(true);
@@ -72,13 +74,13 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         showScore(Math.floor(result.score * (1 - (1-t)**2)));
         if (result.score && now-lastTick >= 110-52*t) {
           lastTick = now;
-          soundEngine.playScoreTick(t);
+          if (!soundEngine.finisherPlaying) soundEngine.playScoreTick(t);
         }
       }
       frameId = requestAnimationFrame(frame);
     };
     frameId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(frameId);
+    return () => { cancelAnimationFrame(frameId); cancelFanfare(); };
   }, [result, highRank, fullCombo, boss?.won]);
 
   let rankStamp: "clap" | "medal" | "star" = "clap";

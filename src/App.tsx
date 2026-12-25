@@ -132,12 +132,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     return () => {
       wipeTimersRef.current.forEach((id) => window.clearTimeout(id));
+      soundEngine.stopFinisher();
     };
   }, []);
 
   const navigate = useCallback(
     (next: ScreenState, soundKind: 'decide' | 'cancel' | 'silent' = 'decide') => {
       if (wipeLockRef.current) return;
+      const carryFinisher = next.name === 'result' && soundKind === 'silent' && soundEngine.finisherPlaying;
+      if (!carryFinisher) soundEngine.stopFinisher();
       if (soundKind === 'decide') soundEngine.playUiDecide();
       else if (soundKind === 'cancel') soundEngine.playUiCancel();
 
@@ -150,7 +153,7 @@ export const App: React.FC = () => {
       }
 
       wipeLockRef.current = true;
-      soundEngine.playUiWipe();
+      if (!carryFinisher) soundEngine.playUiWipe();
       const bossEntrance = next.name==='game' && guardianOf(next.chart);
       const clear = next.name==='result' && (next.data.fight?.won ?? next.data.score>=next.data.maxScore*.65);
       setWipeScene(bossEntrance?'gate':clear?'sky':'curtain');
