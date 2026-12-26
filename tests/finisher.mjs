@@ -33,20 +33,30 @@ assert.equal(charge.deadline,start+CHARGE_MS);
 assert.ok(IMPACT_MS>0 && IMPACT_MS<FIRE_MS);
 
 globalThis.document={baseURI:'https://example.org/'};
-const original=GLTFLoader.prototype.load;
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async (url,...args)=>{
+  if(!String(url).startsWith('https://example.org/'))return originalFetch(url,...args);
+  const name=new URL(url).pathname.split('/').pop();
+  const bytes=readFileSync(new URL('../public/'+name,import.meta.url));
+  return {ok:true,arrayBuffer:async()=>Uint8Array.from(bytes).buffer};
+};
 try {
   for (const {model,chart} of guardians) {
     const bytes=readFileSync(new URL('../public/'+model+'.glb',import.meta.url));
-    const asset=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'');
+    const camera=new PerspectiveCamera(42,2,.1,100);
+    const surroundings=new Texture();
+    let failed=false;
+    const boss=addGuardian(camera,model,surroundings,()=>{failed=true});
+    for(let i=0;i<1000 && !failed && (!boss.actor.loaded() || !boss.actor.propsReady?.());i++){
+      await new Promise(resolve=>setTimeout(resolve,5));
+    }
+    assert.ok(!failed && boss.actor.loaded() && boss.actor.propsReady?.(),model+' real buffered GLB loading');
+    const asset={scene:boss.actor.root.children[0]};
+    const drum=model==='kaguraou'?{scene:boss.actor.drum.children[0]}:null;
     const face=asset.scene.getObjectByName('Face');
     for (const part of ['EyeL','BrowL','Mouth',...(model==='nobiru'?[]:['EyeR','BrowR'])]) {
       assert.equal(face.getObjectByName(part)?.parent,face,model+' '+part);
     }
-    const drum=model==='kaguraou'?await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(new URL('../public/stage-kaguraou.glb',import.meta.url))).buffer,''):null;
-    GLTFLoader.prototype.load=(url,done)=>done(url.includes('/stage-')?drum:asset);
-    const camera=new PerspectiveCamera(42,2,.1,100);
-    const surroundings=new Texture();
-    const boss=addGuardian(camera,model,surroundings,()=>assert.fail(model));
     // 質感の値を持ち、頂点のデータを GPU へ二重に送らない
     const sent=new Set();
     asset.scene.traverse(obj=>{
@@ -168,6 +178,6 @@ try {
     boss.close();
   }
 } finally {
-  GLTFLoader.prototype.load=original;
+  globalThis.fetch=originalFetch;
 }
 console.log('Finisher timing, overflow, face rigs, blink and pose matrices OK');

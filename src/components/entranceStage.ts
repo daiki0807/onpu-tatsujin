@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../game/modelPreload';
+import { guardianModelUrl } from '../game/guardians';
 import { cameraAt, entrances } from '../game/entrance';
 import { makeFx, type Fx } from './entranceFx';
 import { acts, skies } from './entranceActs';
@@ -71,7 +72,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
   if(model==='kaguraou'){
     scene.environment=actor.environment ?? null;
     scene.environmentIntensity=.71;
-  }else new GLTFLoader().load(new URL('stage-'+model+'.glb',document.baseURI).href,({scene:loaded})=>{
+  }else loadModel(guardianModelUrl('stage-'+model),({scene:loaded})=>{
     loaded.traverse(o=>{
       if(!(o instanceof THREE.Mesh)) return;
       for(const m of [o.material].flat()) m.dispose();
@@ -82,7 +83,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
       trash.push(o.geometry);
     });
     stageDone=true;
-  },undefined,()=>{ stageDone=true; });
+  },()=>{ stageDone=true; });
   // 回線が遅いときは、舞台なしで始める
   const patience=window.setTimeout(()=>{ stageDone=true; },2600);
 

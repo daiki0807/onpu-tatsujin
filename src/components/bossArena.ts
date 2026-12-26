@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../game/modelPreload';
+import { guardianModelUrl } from '../game/guardians';
 import { prefersReducedMotion } from '../game/motion';
 import { cloudNoise } from './patterns';
 import { mountPodium, type Venue } from './festivalVenue';
@@ -425,7 +426,7 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
     }
   };
   const ticks: ((time: number) => void)[] = [];
-  new GLTFLoader().load(new URL(`stage-${look.from ?? model}.glb`, document.baseURI).href, ({ scene }) => {
+  loadModel(guardianModelUrl(`stage-${look.from ?? model}`), ({ scene }) => {
     const parts: Record<string, THREE.BufferGeometry> = {};
     scene.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
@@ -443,7 +444,7 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
       tick: f => ticks.push(f),
     });
     arrange();
-  }, undefined, () => { /* 部品が届かなくても、空と床だけで遊べる */ });
+  }, () => { /* 部品が届かなくても、空と床だけで遊べる */ });
 
   ready?.();
   return {

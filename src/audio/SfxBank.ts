@@ -48,6 +48,17 @@ class SfxBank {
     }
   }
 
+  public preloadCore(ctx: AudioContext): void {
+    for (const id of SFX_IDS) {
+      if (!FINISHER_IDS.some(finisher=>finisher===id)) void this.load(ctx, id);
+    }
+  }
+
+  public preloadFinisher(ctx: AudioContext, model: string): void {
+    const id=finisherSfxId(model);
+    if(id) void this.load(ctx,id);
+  }
+
   public has(id: SfxId): boolean {
     return this.buffers.has(id);
   }

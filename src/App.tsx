@@ -1,20 +1,49 @@
 import { prefersReducedMotion } from './game/motion';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from './audio/SoundEngine';
-import { ComposeScreen } from './components/ComposeScreen';
-import { EncyclopediaScreen } from './components/EncyclopediaScreen';
-import { GameScreen } from './components/GameScreen';
 import { BgmContext } from './components/HeaderBar';
-import { ResultScreen } from './components/ResultScreen';
 import { ScreenTransition, WipeScene, WipePhase } from './components/ScreenTransition';
-import { SelectScreen } from './components/SelectScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { ComposedRhythm, readSharedLink } from './data/composeCodec';
 import { AppSettings, GameResultData, InstrumentType, JudgeMode, NoteKind, StageChart } from './types/music';
 
-import { Adventure, Tab } from './components/Adventure';
+import type { Tab } from './components/Adventure';
 import { award, dayKey, emptyDay, levelOf, loadProgress, storeKey } from './game/adventure';
 import { canBattle, guardianOf } from './game/guardians';
+
+// 初回はタイトルの操作に必要なコードだけ。遷移先は画面を開く時点で読み込む。
+const screenLoaders = {
+  adventure: () => import('./components/Adventure').then(m=>({default:m.Adventure})),
+  encyclopedia: () => import('./components/EncyclopediaScreen').then(m=>({default:m.EncyclopediaScreen})),
+  compose: () => import('./components/ComposeScreen').then(m=>({default:m.ComposeScreen})),
+  select: () => import('./components/SelectScreen').then(m=>({default:m.SelectScreen})),
+  game: () => import('./components/GameScreen').then(m=>({default:m.GameScreen})),
+  result: () => import('./components/ResultScreen').then(m=>({default:m.ResultScreen})),
+};
+const Adventure=lazy(screenLoaders.adventure);
+const EncyclopediaScreen=lazy(screenLoaders.encyclopedia);
+const ComposeScreen=lazy(screenLoaders.compose);
+const SelectScreen=lazy(screenLoaders.select);
+const GameScreen=lazy(screenLoaders.game);
+const ResultScreen=lazy(screenLoaders.result);
+
+function ScreenLoading() {
+  return <div className="screen-shell app-screen-loading" role="status" aria-live="polite">
+    <span className="app-loading-dots" aria-hidden="true">● ● ●</span>
+    <p>よみこみ中…</p>
+  </div>;
+}
+class ScreenLoadBoundary extends React.Component<React.PropsWithChildren,{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError() {return {failed:true}}
+  render() {
+    if(!this.state.failed)return this.props.children;
+    return <div className="screen-shell app-screen-loading" role="alert">
+      <p>画面を よみこめなかったよ。</p>
+      <button type="button" onClick={()=>window.location.reload()}>もういちど</button>
+    </div>;
+  }
+}
 
 type Destination = 'select' | 'compose' | 'adventure';
 type ScreenState =
@@ -131,6 +160,16 @@ export const App: React.FC = () => {
   const [isMobileLayout, setIsMobileLayout] = useState<boolean>(detectMobileLayout);
 
   useEffect(() => {
+    // 日本語Webフォントの通信はタイトルの初回描画を止めない。
+    const fonts=document.querySelector<HTMLLinkElement>('#onpu-web-fonts');
+    let second=0;
+    const frame=requestAnimationFrame(()=>{
+      second=requestAnimationFrame(()=>{if(fonts)fonts.media='all';});
+    });
+    return ()=>{cancelAnimationFrame(frame);cancelAnimationFrame(second);};
+  }, []);
+
+  useEffect(() => {
     return () => {
       wipeTimersRef.current.forEach((id) => window.clearTimeout(id));
       soundEngine.stopFinisher();
@@ -140,6 +179,8 @@ export const App: React.FC = () => {
   const navigate = useCallback(
     (next: ScreenState, soundKind: 'decide' | 'cancel' | 'silent' = 'decide') => {
       if (wipeLockRef.current) return;
+      // 画面切替の短い演出中から取得を始める。未使用画面の一括先読みはしない。
+      if(next.name!=='title')void screenLoaders[next.name]().catch(()=>{});
       const carryFinisher = next.name === 'result' && soundKind === 'silent' && soundEngine.finisherPlaying;
       if (!carryFinisher) soundEngine.stopFinisher();
       if (soundKind === 'decide') soundEngine.playUiDecide();
@@ -323,6 +364,8 @@ export const App: React.FC = () => {
         isMobileLayout ? 'mode-smartphone' : 'mode-tablet-pc'
       }`}
     >
+      <ScreenLoadBoundary key={screen.name}>
+      <Suspense fallback={<ScreenLoading/>}>
       {screen.name === 'adventure' && <Adventure p={progress} save={setProgress} failed={failed}
         tab={tab} go={handleAdventureTab} play={chart=>startChart(chart,'adventure')}
         judgeMode={settings.judgeMode} onJudgeMode={changeJudgeMode}
@@ -421,6 +464,8 @@ export const App: React.FC = () => {
           }
         />
       )}
+      </Suspense>
+      </ScreenLoadBoundary>
 
       <ScreenTransition scene={wipeScene} phase={wipePhase} />
     </div>

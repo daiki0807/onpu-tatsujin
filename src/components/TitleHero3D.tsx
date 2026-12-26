@@ -23,20 +23,12 @@ export const TitleHero3D: React.FC<{progress:Progress}> = ({progress}) => {
     const host = hostRef.current;
     if (!host) return;
 
-    const foyer=host.closest<HTMLElement>('.foyer')!;
-    const measure = () => {
-      foyer.toggleAttribute('data-tall',foyer.clientWidth < 1.12*foyer.clientHeight);
-      foyer.style.setProperty('--h',foyer.clientHeight / 100+'px');
-    };
-    const sizing=new ResizeObserver(measure);
-    sizing.observe(foyer);
-    measure();
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch {
       host.classList.add('drum-fallback');
-      return ()=>{sizing.disconnect();host.classList.remove('drum-fallback');};
+      return ()=>{host.classList.remove('drum-fallback');};
     }
 
     const w = host.clientWidth || 640;
@@ -313,7 +305,6 @@ export const TitleHero3D: React.FC<{progress:Progress}> = ({progress}) => {
 
     return () => {
       cancelAnimationFrame(rafId);
-      sizing.disconnect();
       ro.disconnect();
       observer.disconnect();
       bunny.dispose();

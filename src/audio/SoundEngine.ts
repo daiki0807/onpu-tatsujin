@@ -122,7 +122,7 @@ class SoundEngine {
 
     this.masterBus = dryMaster;
     this.reverbSend = reverbSend;
-    sfxBank.preloadAll(ctx);
+    sfxBank.preloadCore(ctx);
   }
 
   private connectOutput(node: AudioNode, wetAmount = 0.25): void {
@@ -182,7 +182,7 @@ class SoundEngine {
     if (ctx.state !== 'running') {
       await ctx.resume();
     }
-    sfxBank.preloadAll(ctx);
+    sfxBank.preloadCore(ctx);
     const buf = ctx.createBuffer(1, 1, 22050);
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -215,10 +215,15 @@ class SoundEngine {
     return buffer;
   }
 
+  public preloadBossFinisher(model: string): void {
+    if(this.ctx) sfxBank.preloadFinisher(this.ctx,model);
+  }
+
   /** ボス登場シーンの効果音。戻り値を呼ぶと止まる（スキップ用）。 */
   public playBossEntrance(model: string, name: string, from = 0): () => void {
     try {
       const ctx = this.getContext();
+      sfxBank.preloadFinisher(ctx,model);
       if (ctx.state === 'suspended') void ctx.resume();
       const bus = ctx.createGain();
       this.connectOutput(bus, 0.22);
@@ -1019,6 +1024,8 @@ class SoundEngine {
   public startMenuBgm(): void {
     this.bgmShouldPlay = true;
     if (!this.bgmEnabled || this.stopMenuBgmFn !== null) return;
+    // Do not initialize audio or decode samples on an autoplay-blocked page.
+    if(!this.ctx && typeof navigator!=='undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive)return;
     try {
       const ctx = this.getContext();
       if (ctx.state === 'suspended') return;
@@ -1053,6 +1060,7 @@ class SoundEngine {
     try {
       const ctx = this.getContext();
       if (ctx.state === 'suspended') void ctx.resume();
+      sfxBank.preloadFinisher(ctx,model);
       return startBossBattleBgm(
         ctx,
         (node, wet) => this.connectOutput(node, wet),

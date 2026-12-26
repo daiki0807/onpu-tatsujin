@@ -4,7 +4,7 @@ import {festivalLights,islandBridges} from './islandBridges';
 import {islandWater} from './islandWater';
 import {useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../game/modelPreload';
 import {stops,type Progress} from '../game/adventure';
 import {makeBunny} from './bunny';
 import {GameIcon} from './GameIcon';
@@ -115,7 +115,7 @@ export function IslandMap({p,play}:{p:Progress;play:(i:number)=>void}) {
       if(visible&&islands.length) raf=requestAnimationFrame(draw);
     });
     visibility.observe(el);
-    new GLTFLoader().load(new URL('map-islands.glb',document.baseURI).href,({scene:world})=>{
+    loadModel(new URL('map-islands.glb',document.baseURI).href,({scene:world})=>{
       world.traverse(obj=>{
         if(!(obj instanceof THREE.Mesh))return;
         obj.material.dispose();
@@ -130,7 +130,7 @@ export function IslandMap({p,play}:{p:Progress;play:(i:number)=>void}) {
       layout();
       setLoaded(true);
       if(!still)raf=requestAnimationFrame(draw);
-    },undefined,()=>{/* The icon buttons remain fully playable. */});
+    },()=>{/* The icon buttons remain fully playable. */});
     return ()=>{
       closed=true;
       cancelAnimationFrame(raf);

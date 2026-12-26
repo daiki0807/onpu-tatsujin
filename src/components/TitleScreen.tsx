@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { soundEngine } from '../audio/SoundEngine';
 import titleLogo from '../assets/title-logo.webp';
 import { Progress } from '../game/adventure';
@@ -8,7 +8,21 @@ import { HeaderBar } from './HeaderBar';
 import { MochiGuide } from './MochiGuide';
 import { NoteSvg } from './NoteSvg';
 import { R } from './RubyText';
-import { TitleHero3D } from './TitleHero3D';
+const TitleHero3D = lazy(()=>import('./TitleHero3D').then(m=>({default:m.TitleHero3D})));
+
+function TitleHeroPlaceholder() {
+  return <button type="button" className="title-hero-3d-wrap title-hero-placeholder" aria-label="太鼓をたたく"
+    onClick={()=>void soundEngine.unlock().then(()=>soundEngine.playTaikoDon()).catch(()=>{})}>
+    <span className="title-hero-3d-canvas drum-fallback" aria-hidden="true"/>
+  </button>;
+}
+
+// 3Dの読み込みに失敗しても、タイトルの操作はそのまま使える。
+class HeroLoadBoundary extends React.Component<React.PropsWithChildren,{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true}}
+  render(){return this.state.failed?<TitleHeroPlaceholder/>:this.props.children}
+}
 
 interface TitleScreenProps {
   progress: Progress;
@@ -32,6 +46,27 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   isMobileLayout,
 }) => {
   const [showHowTo, setShowHowTo] = useState(false);
+  const [showHero,setShowHero]=useState(false);
+  const foyerRef=useRef<HTMLElement>(null);
+  // 3Dを待たずに縦横・ロゴ・ボタンの配置を確定しておく。
+  useLayoutEffect(()=>{
+    const foyer=foyerRef.current;if(!foyer)return;
+    const measure=()=>{
+      foyer.toggleAttribute('data-tall',foyer.clientWidth < 1.12*foyer.clientHeight);
+      foyer.style.setProperty('--h',foyer.clientHeight/100+'px');
+    };
+    measure();
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):undefined;
+    observer?.observe(foyer);
+    window.addEventListener('resize',measure);
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',measure);};
+  },[]);
+  useEffect(()=>{
+    // 先にタイトルを1フレーム表示してから、3D用JSとモデルの読み込みを始める。
+    let secondFrame=0;
+    const firstFrame=requestAnimationFrame(()=>{secondFrame=requestAnimationFrame(()=>setShowHero(true));});
+    return ()=>{cancelAnimationFrame(firstFrame);cancelAnimationFrame(secondFrame);};
+  },[]);
 
   const openHowTo = () => {
     soundEngine.playUiSelect();
@@ -48,8 +83,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <HeaderBar furigana={furigana} onToggleFurigana={onToggleFurigana} />
 
       <main className="title-main">
-        <section className="foyer">
-          <TitleHero3D progress={progress}/>
+        <section className="foyer" ref={foyerRef}>
+          <HeroLoadBoundary>
+            <Suspense fallback={<TitleHeroPlaceholder/>}>
+              {showHero?<TitleHero3D progress={progress}/>:<TitleHeroPlaceholder/>}
+            </Suspense>
+          </HeroLoadBoundary>
           <div className="foyer-copy">
             <h1 className="festival-logo-heading">
               <img src={titleLogo} alt="おんぷの達人" className="festival-logo-img" draggable={false}/>

@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from '../game/motion';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../game/modelPreload';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Local stage coordinates: the camera looks along -Z. The shallow incline keeps
@@ -171,7 +171,6 @@ export function mountFestival(camera: THREE.PerspectiveCamera, boss: boolean, re
         diffuseColor.rgb*=mix(vec3(.56,.5,.62)+vec3(.72,.6,.46)*lamp+vec3(.2,.26,.42)*moon,vec3(1.1),paper);
         diffuseColor.rgb+=vec3(.32,.17,.12)*rim*moon;`);
   };
-  const loader = new GLTFLoader();
   let closed = false;
   let gate: THREE.Mesh | undefined;
   let stalls: THREE.InstancedMesh | undefined;
@@ -228,7 +227,7 @@ export function mountFestival(camera: THREE.PerspectiveCamera, boss: boolean, re
   }
 
   function load(name: 'gate'|'stalls') {
-    loader.load(new URL(name+'.glb',document.baseURI).href, ({scene}) => {
+    loadModel(new URL(name+'.glb',document.baseURI).href, ({scene}) => {
       scene.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return;
         for (const m of [node.material].flat()) m.dispose();
@@ -245,7 +244,7 @@ export function mountFestival(camera: THREE.PerspectiveCamera, boss: boolean, re
         layout();
         ready?.();
       }
-    },undefined,()=>{ /* Retain Festival's original scenery on a failed fetch. */ });
+    },()=>{ /* Retain Festival's original scenery on a failed fetch. */ });
   }
   load('gate');
   load('stalls');

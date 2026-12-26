@@ -21,6 +21,14 @@ globalThis.fetch=async(url)=>{
   return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)};
 };
 assert.equal(sfxBank.play(ctx,{},'thunder',{maxDuration:1}),false);   // 読み込み前は合成音に任せる
+sfxBank.preloadCore(ctx);
+await new Promise(r=>setTimeout(r,20));
+assert.equal(requested.filter(x=>x.includes('_finisher')).length,0,'menu never downloads all boss finishers');
+sfxBank.preloadFinisher(ctx,'kaguraou');
+sfxBank.preloadFinisher(ctx,'kaguraou');
+await new Promise(r=>setTimeout(r,20));
+assert.equal(requested.filter(x=>x.includes('_finisher')).length,1,'selected boss finisher loads once');
+assert.ok(sfxBank.has('kaguraou_finisher'));
 sfxBank.preloadAll(ctx);
 await new Promise(r=>setTimeout(r,20));
 const wavIds=['taiko','marimba','clap','clap2','dondon_finisher','nobiru_finisher','tatamaru_finisher','takoking_finisher','goro_finisher','ryuga_finisher','tsukikage_finisher','kaguraou_finisher'];

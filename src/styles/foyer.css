@@ -76,3 +76,19 @@
 .foyer[data-tall] .drum-fallback{
  background-position:center 54%;background-size:calc(32 * var(--h));
 }
+/* 初回の操作画面を3Dロードから分離。差し替え前後で背景の寸法を変えない。 */
+.title-screen .foyer .title-hero-placeholder{
+ width:100%;height:100%;padding:0;
+}
+.title-hero-placeholder .title-hero-3d-canvas{display:block}
+.app-screen-loading{
+ display:grid;align-content:center;justify-items:center;gap:12px;
+ padding:24px;background:#17132c;color:#fff5d8;text-align:center;
+ font:900 1.1rem/1.5 var(--font-display);
+}
+.app-loading-dots{letter-spacing:.3em;font-size:1.3rem;color:#ffda70}
+.app-screen-loading button{
+ min-width:140px;min-height:44px;padding:8px 18px;
+ border:2px solid #ffe095;border-radius:25px;background:#6d3020;color:white;
+ font:inherit;cursor:pointer;
+}

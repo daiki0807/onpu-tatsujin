@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { withShadow } from './stageLight';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../game/modelPreload';
 
 export interface TaikoStyle {
   color?: number;
@@ -478,7 +478,7 @@ export function mountTaiko(parent: THREE.Group, size = 1, style?: TaikoStyle) {
 
   let closed = false;
   if (shapeIdx === 0) {
-    new GLTFLoader().load(
+    loadModel(
       new URL('taiko.glb', document.baseURI).href,
       ({ scene }) => {
         if (closed) return release(scene);
@@ -508,7 +508,6 @@ export function mountTaiko(parent: THREE.Group, size = 1, style?: TaikoStyle) {
         release(customBody);
         root.add(scene);
       },
-      undefined,
       () => {
         /* keep the local shell */
       }

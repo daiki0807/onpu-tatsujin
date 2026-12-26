@@ -4,7 +4,7 @@ import { CATALOG_BY_KIND } from '../data/noteCatalog';
 import * as THREE from 'three';
 import { bossSkin } from './bossSkin';
 import { furCoat } from './furCoat';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../game/modelPreload';
 
 interface ShadowClone {
   root: THREE.Group;
@@ -118,16 +118,16 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
   if(drum) {
     camera.add(drum);
     drum.visible=false;
-    new GLTFLoader().load(guardianModelUrl('stage-kaguraou'),({scene})=>{
+    loadModel(guardianModelUrl('stage-kaguraou'),({scene})=>{
       collectMaps(scene);
       if(closed){
         scene.traverse(o=>{ if(o instanceof THREE.Mesh){o.geometry.dispose(); for(const m of [o.material].flat())m.dispose();} });
         disposeMaps();return;
       }
       drum.add(scene); drumDone=true;
-    }, undefined, ()=>{ drumDone=true; /* The lion can still demonstrate every beat without the prop. */ });
+    }, ()=>{ drumDone=true; /* The lion can still demonstrate every beat without the prop. */ });
   }
-  new GLTFLoader().load(
+  loadModel(
     guardianModelUrl(model),
     ({ scene }) => {
       if(model==='kaguraou') collectMaps(scene);
@@ -202,7 +202,6 @@ export function addGuardian(camera: THREE.PerspectiveCamera, model: string, surr
         eye.add(glow);
       }
     },
-    undefined,
     () => {
       if (!closed) failed();
     }

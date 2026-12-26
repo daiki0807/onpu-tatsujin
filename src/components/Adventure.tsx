@@ -3,6 +3,8 @@ import { IslandMap } from './IslandMap';
 import { GameIcon } from './GameIcon';
 import { R } from './RubyText';
 import { guardians,canBattle,bossRules,guardianModelUrl } from '../game/guardians';
+import { preloadModel } from '../game/modelPreload';
+import { arenas } from './arenaLooks';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { soundEngine } from '../audio/SoundEngine';
@@ -46,8 +48,15 @@ function Journey({p,play,judgeMode='easy',onJudgeMode}:{p:Progress;play:Play;jud
   const g=guardians[choice];
   const open=canBattle(choice,p);
   useEffect(()=>{
-    // えらんでいる間に、登場シーンの部品を先に読んでおく
-    if(open) for(const file of [g.model,'stage-'+g.model]) fetch(guardianModelUrl(file)).catch(()=>{});
+    // 選んだ1体の本体・登場小道具・対決の舞台だけを先読みする。
+    // 一覧をすばやく切り替えたときは、途中の選択を全部読み込まない。
+    if(!open)return;
+    const timer=window.setTimeout(()=>{
+      const files=new Set([g.model,'stage-'+g.model,'stage-'+(arenas[g.model]?.from ?? g.model)]);
+      for(const file of files)preloadModel(guardianModelUrl(file));
+      soundEngine.preloadBossFinisher(g.model);
+    },120);
+    return ()=>window.clearTimeout(timer);
   },[open,g.model]);
   const place=Math.min(p.cleared,stops.length-1);
   return <>
