@@ -138,6 +138,7 @@ JudgeTargetFx.displayName = 'JudgeTargetFx';
 interface RhythmLaneProps {
   scrollWorldRef: React.RefObject<HTMLDivElement>;
   laneFxRef: React.RefObject<LaneFxHandle>;
+  timingWindowRef?: React.RefObject<HTMLDivElement>;
   visuals: VisualNoteItem[];
   turns?: import('../types/music').StageChart['banners'];
   targetMap: Map<string, RuntimeTarget>;
@@ -160,6 +161,7 @@ interface RhythmLaneProps {
 export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
   scrollWorldRef,
   laneFxRef,
+  timingWindowRef,
   visuals,
   turns,
   targetMap,
@@ -214,6 +216,12 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
           isHoldingInput={isHoldingInput}
           isMobileLayout={isMobileLayout}
         />
+        {timingWindowRef && (
+          <div className="judge-window-guide" ref={timingWindowRef} aria-hidden="true" style={{left:judgeLineX}}>
+            <span className="judge-window-good"/>
+            <span className="judge-window-perfect"/>
+          </div>
+        )}
 
         {/* GPU直結のスクロール世界（毎フレーム translate3d だけが動く） */}
         <div ref={scrollWorldRef} className="lane-scroll-world">
@@ -292,7 +300,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
 
             // ② 長押し音符（二分・付点二分・全音符・付点四分）
             if (v.action === 'hold') {
-              const barWidth = Math.max(46, v.durationBeats * pxPerBeat - noteSize * 0.62);
+              const barWidth = v.durationBeats * pxPerBeat;
               const prog = primary?.holdProgress ?? 0;
               const isHoldingNow = primary?.status === 'holding';
               const grade = primary?.grade;
@@ -311,11 +319,13 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
                     className={`hold-tail-bar ${isHoldingNow ? 'active' : ''} ${
                       grade === 'miss' ? 'missed' : ''
                     }`}
-                    style={{ width: `${barWidth}px` }}
+                    style={{ width: barWidth, paddingRight: badgeSize / 2 + 10 }}
                   >
                     <div className="hold-tail-fill" style={{ width: `${prog * 100}%` }} />
                     <span className="hold-beats-chip">{v.durationBeats}はく</span>
                   </div>
+                  <span className="lane-span-end hold-span-end" aria-hidden="true"
+                    style={{left:barWidth,top:`calc(50% - ${badgeSize / 2 + 11}px)`}}/>
 
                   <div
                     className={`note-circle-badge hold-badge ${isHoldingNow ? 'pulsing' : ''} ${
@@ -327,7 +337,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
                       marginLeft: `${-noteSize / 2}px`,
                     }}
                   >
-                    <NoteSvg kind={v.kind} size={noteSize * 0.76} holeFill="#ffffff" />
+                    <NoteSvg kind={v.kind} size={noteSize * 0.76} holeFill="#ffffff" laneAligned />
                   </div>
 
                   {showGuide && (
@@ -341,7 +351,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
 
             // ③ 休符（四分休符・二分休符・八分休符）
             if (v.action === 'rest') {
-              const restWidth = Math.max(noteSize - 4, v.durationBeats * pxPerBeat - noteSize * 0.62);
+              const restWidth = v.durationBeats * pxPerBeat;
               const grade = primary?.grade;
               const isMultiBeatRest = v.durationBeats >= 1.5;
 
@@ -352,12 +362,16 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
                   style={{ left:x }}
                 >
                   {isMultiBeatRest && (
-                    <div
-                      className={`rest-tail-bar ${grade ? `judged-${grade}` : ''}`}
-                      style={{ width: `${restWidth}px` }}
-                    >
-                      <span className="rest-tail-text"><GameIcon name="rest"/> {v.durationBeats}はく やすみ</span>
-                    </div>
+                    <>
+                      <div
+                        className={`rest-tail-bar ${grade ? `judged-${grade}` : ''}`}
+                        style={{ width: restWidth, paddingRight: badgeSize / 2 + 10 }}
+                      >
+                        <span className="rest-tail-text"><GameIcon name="rest"/> {v.durationBeats}はく やすみ</span>
+                      </div>
+                      <span className="lane-span-end rest-span-end" aria-hidden="true"
+                        style={{left:restWidth,top:`calc(50% - ${badgeSize / 2 + 11}px)`}}/>
+                    </>
                   )}
                   <div
                     className={`note-rest-capsule ${grade ? `judged-${grade}` : ''}`}
@@ -395,7 +409,7 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
                     marginLeft: `${-singleSize / 2}px`,
                   }}
                 >
-                  <NoteSvg kind={v.kind} size={singleSize * 0.76} />
+                  <NoteSvg kind={v.kind} size={singleSize * 0.76} laneAligned />
                 </div>
                 {showGuide && <div className="note-guide-label">{v.guideText}</div>}
               </div>

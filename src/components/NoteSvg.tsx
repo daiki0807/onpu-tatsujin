@@ -7,6 +7,8 @@ interface NoteSvgProps {
   color?: string;
   holeFill?: string;
   className?: string;
+  /** 流れる譜面では、丸枠だけでなく符頭の中心も打点に合わせる。 */
+  laneAligned?: boolean;
 }
 
 /**
@@ -19,11 +21,13 @@ export const NoteSvg: React.FC<NoteSvgProps> = ({
   color = '#1e293b',
   holeFill = '#ffffff',
   className,
+  laneAligned = false,
 }) => {
+  const viewBoxFor = (headX: number) => `${laneAligned ? headX - 32 : 0} 0 64 64`;
   switch (kind) {
     case 'quarter':
       return (
-        <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <svg width={size} height={size} viewBox={viewBoxFor(28)} className={className} aria-hidden="true">
           <ellipse cx="28" cy="45" rx="10" ry="7.4" transform="rotate(-22 28 45)" fill={color} />
           <line x1="36.5" y1="43" x2="36.5" y2="12" stroke={color} strokeWidth="3.6" strokeLinecap="round" />
         </svg>
@@ -31,7 +35,7 @@ export const NoteSvg: React.FC<NoteSvgProps> = ({
 
     case 'eighth_single':
       return (
-        <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <svg width={size} height={size} viewBox={viewBoxFor(25)} className={className} aria-hidden="true">
           <ellipse cx="25" cy="45" rx="10" ry="7.4" transform="rotate(-22 25 45)" fill={color} />
           <line x1="33.5" y1="43" x2="33.5" y2="12" stroke={color} strokeWidth="3.6" strokeLinecap="round" />
           <path
@@ -71,7 +75,7 @@ export const NoteSvg: React.FC<NoteSvgProps> = ({
 
     case 'half':
       return (
-        <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <svg width={size} height={size} viewBox={viewBoxFor(28)} className={className} aria-hidden="true">
           <ellipse
             cx="28"
             cy="45"
@@ -88,7 +92,7 @@ export const NoteSvg: React.FC<NoteSvgProps> = ({
 
     case 'dotted_half':
       return (
-        <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <svg width={size} height={size} viewBox={viewBoxFor(24)} className={className} aria-hidden="true">
           <ellipse
             cx="24"
             cy="45"
@@ -114,7 +118,7 @@ export const NoteSvg: React.FC<NoteSvgProps> = ({
 
     case 'dotted_quarter':
       return (
-        <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <svg width={size} height={size} viewBox={viewBoxFor(24)} className={className} aria-hidden="true">
           <ellipse cx="24" cy="45" rx="9.8" ry="7.2" transform="rotate(-22 24 45)" fill={color} />
           <line x1="32.5" y1="43" x2="32.5" y2="12" stroke={color} strokeWidth="3.6" strokeLinecap="round" />
           <circle cx="44.5" cy="44" r="4" fill={color} />
@@ -184,8 +188,9 @@ export const LaneBeamedSvg: React.FC<LaneBeamedSvgProps> = ({
   const lastOffset = (count - 1) * stepBeat * pxPerBeat;
   const totalW = lastOffset + padX * 2;
   const h = 76;
-  const cy = 50;
-  const topY = 14;
+  // 丸バッジの cy - 2 とレーンの中央(h / 2)を一致させる。
+  const cy = h / 2 + 2;
+  const topY = 4;
   const rx = kind === 'eighth_pair' ? 11 : 8.5;
   const ry = kind === 'eighth_pair' ? 8.2 : 6.4;
   const stemOffset = rx - 1.6;

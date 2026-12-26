@@ -16,7 +16,6 @@ import {
 } from '../types/music';
 
 const EPSILON = 1e-8;
-const OPENING_ANTICIPATION_SEC = .02;
 const HOLD_GOOD_RATIO = .8;
 const HOLD_PERFECT_RATIO = .9;
 
@@ -26,7 +25,7 @@ export function getJudgeWindows(mode: JudgeMode, spacingSec = Infinity, holdDura
   const easy = mode !== 'normal';
   return {
     perfectSec: Math.min(easy ? .045 : .035, spacingSec * (easy ? .33 : .26), holdDurationSec * .09),
-    goodSec: Math.min(easy ? .245 : .175, spacingSec * (easy ? .49 : .45), holdDurationSec * .18),
+    goodSec: Math.min(easy ? .140 : .105, spacingSec * (easy ? .49 : .45), holdDurationSec * .18),
   };
 }
 
@@ -296,19 +295,49 @@ export class JudgeEngine {
     }
   }
 
-  /** 太鼓パッドまたはキーが押された瞬間。時刻は音が聞こえる位置に換算済み。 */
+  private openingTarget(elapsedSec:number): RuntimeTarget | undefined {
+    const turn=turnAt(this.chart,elapsedSec/this.secPerBeat+EPSILON);
+    const firstBeat=turn?.type==='prepare' && turnAt(this.chart,turn.endBeat)?.type==='play'
+      ? turn.endBeat : !this.chart.banners?.length && elapsedSec<0 ? 0 : undefined;
+    if(firstBeat===undefined) return;
+    const target=this.playerTargets.find(t=>t.startBeat===firstBeat && t.action!=='rest');
+    if(target && firstBeat*this.secPerBeat-elapsedSec<=this.windows.get(target.id)!.perfectSec+EPSILON) return target;
+  }
+
+  /** The two widths in the lane use the same thresholds as the actual judge. */
+  public visualTimingWindow(elapsedSec:number): ReturnType<typeof getJudgeWindows> | undefined {
+    const turn=turnAt(this.chart,elapsedSec/this.secPerBeat+EPSILON);
+    const outside=(this.chart.banners?.length && turn?.type!=='play') || elapsedSec<0 || elapsedSec>=this.chart.totalBeats*this.secPerBeat;
+    if(outside) {
+      const opening=this.openingTarget(elapsedSec);
+      if(!opening)return;
+      const win=this.windows.get(opening.id)!;
+      return {perfectSec:win.perfectSec, goodSec:win.perfectSec};
+    }
+    let nearest:RuntimeTarget|undefined, distance=Infinity;
+    for (const t of this.playerTargets) {
+      if(t.action==='rest'||(turn&&(t.startBeat<turn.startBeat||t.startBeat>=turn.endBeat))) continue;
+      const diff=Math.abs(elapsedSec-t.startBeat*this.secPerBeat);
+      if(diff<distance){nearest=t;distance=diff}
+    }
+    if(!nearest || distance>this.secPerBeat*.5+EPSILON)return;
+    const win=this.windows.get(nearest.id)!;
+    if(distance>win.goodSec && this.playerTargets.some(t=>t.action==='rest' &&
+        elapsedSec>=t.startBeat*this.secPerBeat && elapsedSec<this.restDeadlines.get(t.id)!)) return;
+    if(this.activeHold && distance>win.goodSec)return;
+    return win;
+  }
+
+  /** 太鼓パッドまたはキーが押された瞬間。描画／音声と同じ時計に換算済み。 */
   public handlePressDown(elapsedSec: number): void {
     if (!Number.isFinite(elapsedSec)) return;
     const turn=turnAt(this.chart,elapsedSec/this.secPerBeat+EPSILON);
     const outsidePlay=(this.chart.banners?.length && turn?.type!=='play') || elapsedSec<0 || elapsedSec>=this.chart.totalBeats*this.secPerBeat;
     let opening:RuntimeTarget|undefined;
     if(outsidePlay){
-      const firstBeat=turn?.type==='prepare' && turnAt(this.chart,turn.endBeat)?.type==='play'
-        ? turn.endBeat : !this.chart.banners?.length && elapsedSec<0 ? 0 : undefined;
-      // A nearly on-time first strike must not be swallowed by the final
-      // fraction of the countdown. The four cue clicks themselves stay unscored.
-      if(firstBeat!==undefined && firstBeat*this.secPerBeat-elapsedSec<=OPENING_ANTICIPATION_SEC+EPSILON)
-        opening=this.playerTargets.find(t=>t.startBeat===firstBeat && t.action!=='rest');
+      // Accept a nearly exact first strike during the countdown, but not
+      // extra taps on its preceding subdivisions.
+      opening=this.openingTarget(elapsedSec);
       if(!opening){
         soundEngine.playTaikoDon();
         this.callbacks.onHit?.('neutral');

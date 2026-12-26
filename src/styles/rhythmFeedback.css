@@ -382,6 +382,29 @@
   border-radius:1px;background:#fffce6;border:0;box-shadow:0 0 3px #0d142f,0 0 6px #ffdc75;
   pointer-events:none;z-index:16;
 }
+/* 判定幅は動く音符に重ねず、レーン上端の2本の細い線で示す。 */
+.game-screen .judge-window-guide {
+  display:none;position:absolute;top:1px;width:0;height:8px;
+  pointer-events:none;z-index:15;
+}
+.game-screen .judge-window-guide[data-active="true"] {display:block}
+.game-screen .judge-window-guide>span {
+  position:absolute;left:0;transform:translateX(-50%);height:3px;border-radius:2px;
+}
+.game-screen .judge-window-good {
+  top:0;width:var(--good-width,0px);background:#86efac;
+}
+.game-screen .judge-window-perfect {
+  top:4px;width:var(--perfect-width,0px);background:#fff2a4;
+}
+/* バーの実際の終端（次の音符と重なるときも上部から読める）。 */
+.game-screen .lane-span-end {
+  position:absolute;transform:translateX(-50%);width:3px;height:8px;
+  border-radius:1px;pointer-events:none;z-index:3;
+}
+.game-screen .hold-span-end {background:#fde047}
+.game-screen .rest-span-end {background:#7dd3fc}
+.game-screen .hold-cleared-pop>.hold-span-end {opacity:0}
 .status-turn>span small{display:block;font-size:.8em;color:#fff4d6;margin-top:2px}
 @media(max-height:540px) and (orientation:landscape) {
   .status-turn>span small{display:inline;margin:0 0 0 6px}

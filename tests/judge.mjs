@@ -98,7 +98,7 @@ for(const mode of ['easy','normal']){
   }
   {
     const e=new JudgeEngine(simple('S'),1,{},mode);
-    tap(e)(-.021);
+    tap(e)(-perfectSec-.001);
     assert.equal(e.score,0);
     tap(e)(-.00023);
     assert.equal(e.targets[0].grade,'perfect','continuous chart first onset tolerates tiny early clock rounding');
@@ -204,7 +204,7 @@ for(const mode of ['easy','normal']){
 for(const mode of ['easy','normal']){
   const {perfectSec,goodSec}=getJudgeWindows(mode,1);
   assert.equal(perfectSec,mode==='easy'?.045:.035);
-  assert.equal(goodSec,mode==='easy'?.245:.175);
+  assert.equal(goodSec,mode==='easy'?.140:.105);
   for(const sign of [-1,1]){
     for(const [delta,grade,points] of [[perfectSec,'perfect',100],[perfectSec+.001,'good',60],[goodSec,'good',60]]){
       const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
@@ -217,6 +217,9 @@ for(const mode of ['easy','normal']){
       assert.equal(e.extraTaps,0);
     }
     const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
+    assert.deepEqual(e.visualTimingWindow(1),{perfectSec,goodSec});
+    assert.deepEqual(e.visualTimingWindow(-perfectSec+.001),{perfectSec,goodSec:perfectSec});
+    assert.equal(e.visualTimingWindow(-perfectSec-.001),undefined);
     tap(e)(1+sign*(goodSec+.001));
     assert.equal(e.latestPopup.outcome,'extra');
     assert.equal(e.latestPopup.grade,'miss');
@@ -305,3 +308,12 @@ for(const [length,grade] of [[.79,'miss'],[.8,'good'],[1,'perfect']]){
   console.log('God boss 40 taps/sec spam:',r.extraTaps+' extras',r.fight.damage+' failed blocks',r.score+'/'+r.maxScore);
 }
 console.log(charts.length+' charts: symmetric timing, 15/60fps identical score, bounded late input, nonoverlapping denser notes, truthful hold/rest, scheduled demos, separate extra taps and exact timing feedback OK');
+
+for(const mode of ['easy','normal']){
+  for(const offset of [-.16,.16]){
+    const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
+    e.handlePressDown(1+offset);
+    assert.equal(e.score,0,'visibly distant note must not be accepted');
+    assert.equal(e.latestPopup.outcome,'extra');
+  }
+}

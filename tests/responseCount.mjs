@@ -15,7 +15,7 @@ const {outputFiles}=await build({
   }));}}],bundle:true,format:'esm',write:false
 });
 const {HANDOFF,turnAt,handoffStep,roundAt,guardians,adventureChart,listenChart,JudgeEngine,
-  PRACTICE_CHARTS,makeDrill,SONG_CHARTS,buildCustomStageChart}=await import(
+  PRACTICE_CHARTS,makeDrill,SONG_CHARTS,buildCustomStageChart,getJudgeWindows}=await import(
   'data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 assert.deepEqual([...HANDOFF],['1','2','3','はい！']);
 const practice=PRACTICE_CHARTS[0];
@@ -40,7 +40,7 @@ for(const chart of charts){
     assert.deepEqual(bar(play),bar(listen));
     for(const tempo of [1,.8]){
       const e=new JudgeEngine(chart,tempo),spb=e.secPerBeat;
-      for(const offset of [0,1,2,3,3.6,3.9]){
+      for(const offset of [0,1,2,3,3.6]){
         const beat=prep.startBeat+offset;
         assert.equal(handoffStep(turnAt(chart,beat),beat),Math.floor(offset));
         e.handlePressDown(beat*spb);
@@ -54,11 +54,15 @@ for(const chart of charts){
       if(first.action==='hold')e.handlePressUp(down+first.durationBeats*spb);
       if(first.action==='rest')e.update(down+first.durationBeats*spb);
       assert.equal(first.grade,'perfect',chart.id+' downbeat');
-      for(const early of [.00023,.019,.02,.0201,.03]){
+      const next=e.targets.find(t=>t.startBeat>first.startBeat && !t.isTeacher);
+      const prev=[...e.targets].reverse().find(t=>t.startBeat<first.startBeat && !t.isTeacher);
+      const spacing=Math.min(first.durationBeats,next?next.startBeat-first.startBeat:Infinity,prev?first.startBeat-prev.startBeat:Infinity)*spb;
+      const {perfectSec,goodSec}=getJudgeWindows('easy',spacing,first.action==='hold'?first.durationBeats*spb:Infinity);
+      for(const early of [.00023,perfectSec*.9,perfectSec+.001,goodSec-.001,goodSec+.001]){
         const edge=new JudgeEngine(chart,tempo);
         const note=edge.targets.find(t=>!t.isTeacher && t.startBeat===play.startBeat);
         edge.handlePressDown(down-early);
-        const accepts=early<=.02 && note.action!=='rest';
+        const accepts=early<=perfectSec && note.action!=='rest';
         assert.equal(note.status,accepts?(note.action==='hold'?'holding':'judged'):'pending');
         if(accepts){
           if(note.action==='hold')edge.handlePressUp(down+note.durationBeats*spb);

@@ -52,6 +52,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const taiko3DRef = useRef<TaikoStage3DHandle>(null);
   const laneFxRef = useRef<LaneFxHandle>(null);
   const scrollWorldRef = useRef<HTMLDivElement>(null);
+  const timingWindowRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   const finishRef = useRef(onFinish);
@@ -78,6 +79,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const engineRef = useRef(initialEngine);
   const clockRef = useRef<PlaybackClock | null>(null);
   const startAudioSecRef = useRef<number>(0);
+  const lastFrameElapsedRef = useRef<number>(NaN);
   const nextMetronomeBeatRef = useRef<number>(-COUNT_IN_BEATS);
   const finishedRef = useRef<boolean>(false);
   const pauseRef = useRef<PauseControl | null>(null);
@@ -199,6 +201,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     );
     engineRef.current = engine;
     finishedRef.current = false;
+    lastFrameElapsedRef.current=NaN;
     setRenderTick((t) => t + 1);
 
     const startPlayback = async () => {
@@ -218,7 +221,16 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         mute: (on) => soundEngine.setMuted(on),
         onChange: (view) => {
           setPauseView(view);
-          if (view === 'paused') setIsPressed(false);
+          clock.reset();
+          if (view === 'paused') {
+            setIsPressed(false);
+            // The pad clears its active pointers on pause; do not credit a hold
+            // that is no longer physically being held after resumption.
+            if(Number.isFinite(lastFrameElapsedRef.current) && engine.targets.some(t=>!t.isTeacher && t.status==='holding')){
+              engine.handlePressUp(lastFrameElapsedRef.current);
+              showInputResult();
+            }
+          }
         },
       });
       pauseRef.current = pause;
@@ -287,11 +299,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       let nonBossFinale=false;
       let finaleCheckedVersion=-2;
       let lastFrameMs=performance.now(), graceUntilMs=0, dispatchGrace=INPUT_DISPATCH_GRACE_SEC;
+      let timingGuideKey='';
       const tick = () => {
         if (cancelled) return;
         const frameMs=performance.now(), frameGap=frameMs-lastFrameMs;
         lastFrameMs=frameMs;
-        if (!pause.playing) {
+        if (!pause.playing || ctx.state !== 'running') {
           dispatchGrace=INPUT_DISPATCH_GRACE_SEC;
           graceUntilMs=0;
           rafId = requestAnimationFrame(tick);
@@ -308,12 +321,26 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           dispatchGrace=Math.max(dispatchGrace,Math.min(MAX_DISPATCH_GRACE_SEC,(frameGap+40)/1000));
           graceUntilMs=frameMs+350;
         } else if(frameMs>=graceUntilMs) dispatchGrace=INPUT_DISPATCH_GRACE_SEC;
-        const elapsedSec = clock.now() - startAudioSecRef.current;
+        const elapsedSec = clock.now(frameMs) - startAudioSecRef.current;
+        lastFrameElapsedRef.current=elapsedSec;
         const beat = elapsedSec / secPerBeat;
 
         // 1. GPU直結：スクロール層とプログレスバーと3Dステージの拍同期をDOM/Ref直接更新（React再描画ゼロ！）
         if (scrollWorldRef.current) {
           scrollWorldRef.current.style.transform = `translate3d(${-beat * pxPerBeatRef.current}px, 0, 0)`;
+        }
+        const timingGuide=timingWindowRef.current;
+        if(timingGuide){
+          const window=engine.visualTimingWindow(elapsedSec);
+          const key=window ? [window.goodSec,window.perfectSec,pxPerBeatRef.current].join(':') : 'none';
+          if(key!==timingGuideKey){
+            timingGuideKey=key;
+            timingGuide.dataset.active=String(!!window);
+            if(window){
+              timingGuide.style.setProperty('--good-width', (2*window.goodSec/secPerBeat*pxPerBeatRef.current)+'px');
+              timingGuide.style.setProperty('--perfect-width', (2*window.perfectSec/secPerBeat*pxPerBeatRef.current)+'px');
+            }
+          }
         }
         if (progressBarRef.current) {
           const ratio = Math.min(1, Math.max(0, beat / chart.totalBeats));
@@ -525,10 +552,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       return;
     }
     if (finishedRef.current || !clockRef.current || pauseRef.current?.playing !== true) return;
+    const elapsedSec = (blind ? clockRef.current.event(timeStamp) : clockRef.current.visualEvent(timeStamp)) - startAudioSecRef.current;
+    if(!Number.isFinite(elapsedSec))return;
     setIsPressed(true);
     hitTriggeredInPressRef.current = false;
-
-    const elapsedSec = clockRef.current.event(timeStamp) - startAudioSecRef.current;
     engineRef.current.handlePressDown(elapsedSec);
     if (!blind && !hitTriggeredInPressRef.current) {
       if(turnAt(chart,elapsedSec/engineRef.current.secPerBeat)?.type!=='prepare' && turnAt(chart,elapsedSec/engineRef.current.secPerBeat)?.type!=='listen') laneFxRef.current?.trigger('empty');
@@ -540,10 +567,20 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setIsPressed(false);
     if (bossPhaseRef.current !== 'rhythm' || finishedRef.current) return;
     if (!clockRef.current || pauseRef.current?.playing !== true) return;
-    const elapsedSec = clockRef.current.event(timeStamp) - startAudioSecRef.current;
+    let elapsedSec = (blind ? clockRef.current.event(timeStamp) : clockRef.current.visualEvent(timeStamp)) - startAudioSecRef.current;
+    // Releasing a held note must not leave it sounding if an old frame is unavailable.
+    if(!Number.isFinite(elapsedSec))elapsedSec=clockRef.current.event(timeStamp)-startAudioSecRef.current;
+    if(!Number.isFinite(elapsedSec)){
+      if(engineRef.current.targets.some(t=>!t.isTeacher && t.status==='holding')){
+        finishedRef.current=true;
+        stopPlaybackRef.current();
+        setInterrupted(true);
+      }
+      return;
+    }
     engineRef.current.handlePressUp(elapsedSec);
     showInputResult();
-  }, [showInputResult]);
+  }, [blind, showInputResult]);
 
   const block=boss && chart.blocks.find(b=>halfBeat>=b.startBeat && halfBeat<b.startBeat+b.durationBeats);
   const ended=integerBeat>=chart.totalBeats;
@@ -691,6 +728,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           </div>
         ) : <RhythmLane
           scrollWorldRef={scrollWorldRef}
+          timingWindowRef={timingWindowRef}
           laneFxRef={laneFxRef}
           turns={chart.banners}
           visuals={engineRef.current.visuals}
