@@ -1,3 +1,4 @@
+import { PadContacts } from '../game/PadContacts';
 import { prefersReducedMotion } from '../game/motion';
 import { makeFestivalCheers } from './festivalCheers';
 import '../styles/rhythmFeedback.css';
@@ -12,7 +13,7 @@ import { makeBeatBurst, type Accent } from './beatBurst';
 import { makeSparks } from './sparks';
 import { makeRipples } from './ripples';
 import { castKeyShadow, festivalEnvironment, prepareRenderer, footing, withShadow, shadowCatcher } from './stageLight';
-import { QualityGovernor, TIERS } from '../game/quality';
+import { QualityGovernor, TIERS, touch } from '../game/quality';
 import { mountTaiko, rebound, strike } from './taikoModel';
 import { GameIcon } from './GameIcon';
 import { soundEngine } from '../audio/SoundEngine';
@@ -39,7 +40,7 @@ export interface TaikoStage3DHandle {
 
 interface TaikoStage3DProps {
   fight?: BattleState;
-  onPressDown: (timeStamp?:number) => void;
+  onPressDown: (timeStamp?:number) => boolean | void;
   onPressUp: (timeStamp?:number) => void;
   isMobileLayout: boolean;
   pet: import('../game/adventure').Progress;
@@ -47,6 +48,7 @@ interface TaikoStage3DProps {
   comboCutin: number | null;
   isListenTurn?: boolean;
   preparing?: boolean;
+  onStageReady: () => void;
   onIntroEnd?: () => void;
   inputDisabled?: boolean;
   finisherCharging?: boolean;
@@ -70,7 +72,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       onPressUp,
       isMobileLayout,
       isListenTurn = false, preparing = false,
-      onIntroEnd,
+      onStageReady, onIntroEnd,
       inputDisabled = false,
       finisherCharging = false,
     },
@@ -110,8 +112,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
     const finisherChargingRef = useRef(finisherCharging);
     finisherChargingRef.current = finisherCharging;
     const containerRef = useRef<HTMLDivElement>(null);
-    const activePointers = useRef<Set<number>>(new Set());
-    const activeKeys = useRef<Set<string>>(new Set());
+    const [contacts] = useState(() => new PadContacts());
     const [webglFailed, setWebglFailed] = useState(false);
 
     // アニメーション制御用のMutable状態（Reactの再描画なしで60fps直結）
@@ -226,9 +227,8 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
     // 入力を受け付けなくなったら押しっぱなしの記録を消す（離した合図が届かず、次に押せなくなるのを防ぐ）
     useEffect(() => {
       if (!inputDisabled) return;
-      activeKeys.current.clear();
-      activePointers.current.clear();
-    }, [inputDisabled]);
+      contacts.clear();
+    }, [contacts, inputDisabled]);
 
     // キーボード入力のバインド
     useEffect(() => {
@@ -236,18 +236,13 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         if (!VALID_KEYS.has(e.code)) return;
         if (inputDisabledRef.current) return;
         e.preventDefault();
-        if (e.repeat || activeKeys.current.has(e.code)) return;
-        activeKeys.current.add(e.code);
-        onPressDown(e.timeStamp);
+        if (!e.repeat) contacts.down(e.code, e.timeStamp, onPressDown);
       };
       const handleKeyUp = (e: KeyboardEvent) => {
         if (!VALID_KEYS.has(e.code)) return;
-        const wasActive = activeKeys.current.delete(e.code);
-        if (inputDisabledRef.current || !wasActive) return;
+        if (inputDisabledRef.current) return;
         e.preventDefault();
-        if (activeKeys.current.size === 0 && activePointers.current.size === 0) {
-          onPressUp(e.timeStamp);
-        }
+        contacts.up(e.code, e.timeStamp, onPressUp);
       };
       window.addEventListener('keydown', handleKeyDown);
       window.addEventListener('keyup', handleKeyUp);
@@ -255,7 +250,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         window.removeEventListener('keydown', handleKeyDown);
         window.removeEventListener('keyup', handleKeyUp);
       };
-    }, [onPressDown, onPressUp]);
+    }, [contacts, onPressDown, onPressUp]);
 
     // Three.js シーンの構築＆60fpsアニメーションループ
     useEffect(() => {
@@ -269,6 +264,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: mobileHeavy ? 'high-performance' : 'default' });
       } catch {
         setWebglFailed(true);
+        onStageReady();
         return;
       }
 
@@ -304,8 +300,10 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       let exploded = false;
       let charge = 0;
       const arena = Boolean(fight && hasArena(fight.guardian.model));
-      const venue = arena ? mountArena(camera, fight!.guardian.model, () => setVenueReady(true))
-        : mountFestival(camera, Boolean(boss), () => setVenueReady(true));
+      let sceneryLoaded = false;
+      const sceneryReady = () => { sceneryLoaded = true; setVenueReady(true); };
+      const venue = arena ? mountArena(camera, fight!.guardian.model, sceneryReady)
+        : mountFestival(camera, Boolean(boss), sceneryReady);
       const updateCameraForLayout = (w: number, h: number) => {
         const aspect = w / Math.max(1, h);
         camera.aspect = aspect;
@@ -618,6 +616,12 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       // 60fps 描画ループ
       let rafId = 0;
       let prevTime = performance.now();
+      // Let the first draw and its GPU work finish before starting the audio clock.
+      // A missing backdrop must never prevent play with the built-in scenery.
+      let firstDrawMs: number | undefined;
+      let warmFrames = 0;
+      let ready = false;
+      let lastShadowMs = -Infinity;
       let rollBlend = 0;
       let holdSparkTimer = 0;
       let rollSide: -1 | 1 = 1;
@@ -633,21 +637,24 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         // 登場シーンの間は、演奏の舞台とは別の場面だけを動かして描く
         if (entrance && introRange) {
           if (inIntro.current) {
+            // Prepare the battle and intro in separate frames, before starting
+            // the intro clock. Never compile both scenes in the first draw.
             if (!warmed && boss!.actor.loaded()) {
-              // Warm the battle pose before the entrance moves the lion to its own scene.
-              warmed = true;
-              if (darkShrine) {
-                boss!.pose(-4,undefined,-1000,false,false);
-                if(!mobileHeavy){withShadow(boss!.actor.root);bossShaded=true;}
-                venue.update(now,0,effectiveTier());
-                // Issue compilation before the entrance clock starts; this avoids
-                // a synchronous program compile during the lion's first drum hit.
-                renderer.compileAsync(scene,camera).then(()=>{battleCompiled=true;},()=>{battleCompiled=true;});
-              }else renderer.render(scene, camera);
+              warmed=true;
+              if(darkShrine) boss!.pose(-4,undefined,-1000,false,false);
+              if(!mobileHeavy){withShadow(boss!.actor.root);bossShaded=true;}
+              venue.update(now,0,effectiveTier());
+              renderer.compileAsync(scene,camera).then(()=>{battleCompiled=true;},()=>{battleCompiled=true;});
+              return;
             }
-            if(darkShrine && warmed && !warmDrawn){
+            if (warmed && !warmDrawn) {
               if(!battleCompiled)return;
-              renderer.render(scene,camera);warmDrawn=true;
+              // Upload strike geometry in the existing hidden battle draw.
+              const effects = [sparks, ripples, accents];
+              for (const fx of effects) fx?.warmup(true);
+              renderer.render(scene,camera);
+              for (const fx of effects) fx?.warmup(false);
+              warmDrawn=true;
               return;
             }
             const t = introRange.still || !introClock.current ? introRange.from
@@ -833,7 +840,26 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         sparks.update(dt);
         fireworks.update(dt);
         venue.update(now,s.peak,effectiveTier());
+        // Keep the character animation at full speed. During the eight-beat
+        // transformation only, refresh dynamic shadows at most 30 times/sec.
+        if (touch && formBeat !== undefined && TIERS[effectiveTier()].shadow) {
+          const transforming = s.beatPhase >= formBeat && s.beatPhase < formBeat + 8;
+          dirLight.shadow.autoUpdate = !transforming;
+          if (transforming && now - lastShadowMs >= 32) {
+            dirLight.shadow.needsUpdate = true;
+            lastShadowMs = now;
+          }
+        }
         renderer.render(scene, camera);
+        if (!ready) {
+          firstDrawMs ??= now;
+          if (sceneryLoaded || now - firstDrawMs >= 1200) {
+            if (++warmFrames >= 2) {
+              ready = true;
+              onStageReady();
+            }
+          }
+        }
       };
 
       rafId = requestAnimationFrame(animate);
@@ -876,17 +902,13 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
       } catch {
         // ignore
       }
-      activePointers.current.add(e.pointerId);
-      onPressDown(e.timeStamp);
+      contacts.down(e.pointerId, e.timeStamp, onPressDown);
     };
 
     const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
-      const wasActive = activePointers.current.delete(e.pointerId);
-      if (inputDisabledRef.current || !wasActive) return;
+      if (inputDisabledRef.current) return;
       e.preventDefault();
-      if (activePointers.current.size === 0 && activeKeys.current.size === 0) {
-        onPressUp(e.timeStamp);
-      }
+      contacts.up(e.pointerId, e.timeStamp, onPressUp);
     };
 
     return (
@@ -897,6 +919,7 @@ export const TaikoStage3D = forwardRef<TaikoStage3DHandle, TaikoStage3DProps>(
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
+        onLostPointerCapture={handlePointerUpOrCancel}
         onContextMenu={(e) => e.preventDefault()}
       >
         {comboCutin !== null && (

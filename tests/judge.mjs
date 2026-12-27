@@ -6,6 +6,7 @@ const {outputFiles}=await build({
   stdin:{contents:`
     export * from './src/game/guardians';
     export * from './src/game/JudgeEngine';
+    export {PlaybackClock} from './src/game/playbackClock';
     export {PRACTICE_CHARTS} from './src/data/practiceCharts';
     export {SONG_CHARTS} from './src/data/songCharts';
     export {adventureChart,listenChart} from './src/game/adventure';
@@ -21,7 +22,7 @@ const {outputFiles}=await build({
     }));
   }}],bundle:true,format:'esm',write:false
 });
-const {guardians,judgeFight,JudgeEngine,getJudgeWindows,soundEngine,PRACTICE_CHARTS,SONG_CHARTS,adventureChart,listenChart}=
+const {guardians,judgeFight,JudgeEngine,PlaybackClock,getJudgeWindows,soundEngine,PRACTICE_CHARTS,SONG_CHARTS,adventureChart,listenChart}=
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 
 /** 入力時刻と配送時刻を分離。描画は独立した15〜60fps。offsetは補正後に残るズレ。 */
@@ -85,6 +86,19 @@ function simple(kinds,bpm=116){
   });
   return {...secret.chart,id:'test',formBeat:undefined,banners:undefined,blocks,totalBeats:beat,bpm};
 }
+// 2秒間の長押し。進捗は全コマで更新し、進捗だけのために譜面を描き直さない。
+for(const isTeacher of [false,true]){
+  const chart=simple('H',60);
+  chart.blocks[0].isTeacher=isTeacher;
+  const engine=new JudgeEngine(chart,1,{},'normal');
+  if(!isTeacher) engine.handlePressDown(0);
+  for(let frame=0;frame<=120;frame++){
+    assert.equal(engine.update(frame/60),frame===120 || (isTeacher && frame===0));
+    assert.equal(engine.targets[0].holdProgress,frame/120);
+  }
+  assert.equal(engine.targets[0].grade,'perfect');
+  assert.equal(engine.score,isTeacher?0:100);
+}
 const tap=e=>e.handlePressDown.bind(e);
 const spb=60/116;
 for(const mode of ['easy','normal']){
@@ -128,8 +142,8 @@ for(const mode of ['easy','normal']){
     e.update(n+goodSec+.19,.25);
     tap(e)(n+goodSec-.01);
     assert.equal(e.targets[1].grade,'good','adaptive hitch grace preserves original correct timestamp');
-    e.update(2*n+goodSec+.251,1);
-    assert.equal(e.targets[2].grade,'miss','grace remains bounded to 250ms');
+    e.update(2*n+goodSec+.551,1);
+    assert.equal(e.targets[2].grade,'miss','grace remains bounded to 550ms');
   }
   {
     const e=new JudgeEngine(simple('SrQ'),1,{},mode);
@@ -315,5 +329,78 @@ for(const mode of ['easy','normal']){
     e.handlePressDown(1+offset);
     assert.equal(e.score,0,'visibly distant note must not be accepted');
     assert.equal(e.latestPopup.outcome,'extra');
+  }
+}
+
+
+// Exercise the actual path from native event through the frame history to
+// judgement. The 15fps simulation above feeds already-converted timestamps.
+function laneTime(at,frameAgeMs,dispatchMs=0) {
+  const ctx={currentTime:10+at-frameAgeMs/1000,state:'running'};
+  const clock=new PlaybackClock(ctx);
+  clock.now(1000-frameAgeMs);
+  ctx.currentTime=10+at+dispatchMs/1000;
+  if(dispatchMs) clock.now(1000+dispatchMs);
+  return clock.laneEvent(1000,1000+dispatchMs)-10;
+}
+for(const mode of ['easy','normal']){
+  for(const boss of [moon,secret]) for(const age of [0,16,33,50,70,100,120,251]){
+    const e=new JudgeEngine(boss.chart,1,{},mode);
+    const second=e.targets.find(t=>!t.isTeacher && t.kind==='sixteenth_quad' && t.subIndex===1);
+    const at=second.startBeat*e.secPerBeat;
+    e.handlePressDown(at-e.secPerBeat*.25);
+    e.handlePressDown(laneTime(at,age,65));
+    assert.equal(second.grade,'perfect',boss.model+' exact hit, frame age '+age);
+    assert.equal(e.extraTaps,0);
+    assert(Math.abs(second.hitOffsetMs)<1e-6,'native input must not round to the previous frame');
+    e.handlePressDown(laneTime(at+.005,age+5,65));
+    assert.equal(e.extraTaps,1,'duplicate still rejected');
+    assert.equal(e.targetMap.get(second.visualId+'-2').status,'pending');
+  }
+  for(const ratio of [.79,.8,.89,.9]){
+    const e=new JudgeEngine(simple('H',60),1,{},mode);
+    e.handlePressDown(laneTime(0,80));
+    e.handlePressUp(laneTime(2*ratio,120));
+    assert.equal(e.targets[0].grade,ratio<.8?'miss':ratio<.9?'good':'perfect');
+  }
+  const e=new JudgeEngine(simple('QRQ',60),1,{},mode);
+  e.handlePressDown(laneTime(1,100));
+  assert.equal(e.targets[1].grade,'miss','rest start is still a rest during a hitch');
+  e.handlePressDown(laneTime(2.16,160));
+  assert.equal(e.extraTaps,1,'stale frame cannot save a late strike');
+  assert.equal(e.targets[2].status,'pending');
+}
+console.log('Lane clock and judge: dense boss strikes, duplicates, releases, rests and late inputs OK');
+
+// Full handoffs, including the first strike (perform() clamps early openings).
+// A queued tap must survive whether it arrives before or after the recovery frame.
+for (const g of guardians) for (const mode of ['easy','normal']) {
+  const turns = g.chart.banners.filter(b => b.type === 'play');
+  for (const turn of turns) {
+    for (const age of [33.62,33.63,34,35,35.01]) {
+      const e = new JudgeEngine(g.chart,1,{},mode);
+      const note = e.targets.find(t => !t.isTeacher && t.startBeat === turn.startBeat);
+      if (!note || note.action === 'rest') continue;
+      const at = note.startBeat * e.secPerBeat;
+      e.handlePressDown(laneTime(at - .020,age,65));
+      if (note.action === 'hold') e.handlePressUp(at + note.durationBeats * e.secPerBeat);
+      assert.equal(note.grade,'perfect',g.model+' opening '+note.startBeat+' age '+age);
+    }
+  }
+  for (const gap of [300,385,450]) for (const frameFirst of [true,false]) {
+    const e = new JudgeEngine(g.chart,1,{},mode);
+    const first = e.targets.find(t => !t.isTeacher && t.action !== 'rest');
+    const start = first.startBeat * e.secPerBeat;
+    const ctx = {currentTime:10+start-.005,state:'running'};
+    const clock = new PlaybackClock(ctx);
+    e.update(clock.now(995)-10,clock.dispatchGraceSec);
+    ctx.currentTime += gap/1000;
+    const recover = () => e.update(clock.now(995+gap)-10,clock.dispatchGraceSec);
+    if (frameFirst) recover();
+    e.handlePressDown(clock.laneEvent(1000,995+gap)-10);
+    if (!frameFirst) recover();
+    if (first.action === 'hold') e.handlePressUp(start + first.durationBeats * e.secPerBeat);
+    assert.equal(first.grade,'perfect',g.model+' queued input '+gap);
+    assert.equal(e.extraTaps,0);
   }
 }

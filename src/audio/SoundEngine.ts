@@ -21,14 +21,12 @@ class SoundEngine {
   private alternateClap = false;
   private instrument: InstrumentType = 'taiko';
   /** scheduleGroup の実行中だけ、音の行き先をまとめて差し替える */
-  private group: { dry: GainNode; wet: GainNode; samples: Map<number, GainNode> } | null = null;
-  private sampleBuses = new Map<number, GainNode>();
+  private group: { dry: GainNode; wet: GainNode; samples: Map<string, GainNode> } | null = null;
+  private sampleBuses = new Map<string, GainNode>();
 
   // 長押し（ホールド）持続音用ノード
   private holdNodes: {
-    osc1: OscillatorNode;
-    osc2: OscillatorNode;
-    lfo: OscillatorNode;
+    osc: OscillatorNode;
     gain: GainNode;
   } | null = null;
 
@@ -57,13 +55,15 @@ class SoundEngine {
   }
 
   /** Reuse the dry/wet routing instead of creating a new audio graph for every hit. */
-  private sampleBus(wetAmount: number): GainNode {
+  private sampleBus(wetAmount: number, volume = 1): GainNode {
     const buses = this.group?.samples ?? this.sampleBuses;
-    const existing = buses.get(wetAmount);
+    const key = `${wetAmount}/${volume}`;
+    const existing = buses.get(key);
     if (existing) return existing;
     const bus = this.getContext().createGain();
     this.connectOutput(bus, wetAmount);
-    buses.set(wetAmount, bus);
+    bus.gain.value = volume;
+    buses.set(key, bus);
     return bus;
   }
 
@@ -144,7 +144,7 @@ class SoundEngine {
     const dry = ctx.createGain(), wet = ctx.createGain();
     dry.connect(this.masterBus);
     wet.connect(this.reverbSend);
-    const group = { dry, wet, samples: new Map<number, GainNode>() };
+    const group = { dry, wet, samples: new Map<string, GainNode>() };
     let stopped = false;
     return {
       schedule: fn => {
@@ -264,21 +264,38 @@ class SoundEngine {
     return curve;
   }
 
+  private lastPlayerHit?: { ms: number; at: number };
+  private playerHitAt?: number;
+
+  /** 入力がまとめて届いた場合に限り、打音の立ち上がりを分ける。
+   * 採点・お手本・試聴には使わない。通常の連打と先頭の音は即時。 */
+  public withPlayerHit(ms: number | undefined, press: () => void): void {
+    const now = this.currentTime;
+    const prev = this.lastPlayerHit;
+    let at = now;
+    if (prev && ms !== undefined && ms - prev.ms >= 32 &&
+        (ms - prev.ms) / 1000 > now - prev.at + 0.010) {
+      at = Math.max(now, Math.min(prev.at + 0.032, now + 0.096));
+    }
+    this.lastPlayerHit = ms === undefined ? undefined : { ms, at };
+    this.playerHitAt = at;
+    try { press(); } finally { this.playerHitAt = undefined; }
+  }
+
   /** 選択中の音色（宮太鼓 / ローズウッド木琴 / 手拍子）でリアルな単発打音を鳴らす */
   public playTaikoDon(atTime?: number, isTeacher = false): void {
     const ctx = this.getContext();
-    const t = atTime ?? ctx.currentTime;
+    const t = atTime ?? (isTeacher ? undefined : this.playerHitAt) ?? ctx.currentTime;
 
     const instrument = isTeacher ? 'taiko' : this.instrument;
     const clap = instrument === 'clap';
     const id = clap && this.alternateClap && sfxBank.has('clap2') ? 'clap2' : instrument;
     if (sfxBank.has(id)) {
-      // 予約したお手本も音声時計で鳴らす。木琴は音程を固定し、太鼓と手拍子だけ微妙に変える。
-      const rate = instrument === 'marimba' ? 1.25
-        : (clap ? 1 : isTeacher ? 1.04 : 0.87) * (0.985 + Math.random() * 0.03);
+      // 同じ奏者の打音は毎回同じ高さにする。木琴は録音の原音（C4）を使う。
+      const rate = instrument === 'taiko' ? (isTeacher ? 1.04 : 0.87) : 1;
       const volume = isTeacher ? 0.66 : clap ? 1 : 0.94;
-      const bus = this.sampleBus(clap ? 0.32 : 0.16);
-      if (sfxBank.play(ctx, bus, id, { atTime: t, rate, volume })) {
+      const bus = this.sampleBus(clap ? 0.32 : 0.16, volume);
+      if (sfxBank.play(ctx, bus, id, { atTime: t, rate, volume: 1 })) {
         if (clap) this.alternateClap = !this.alternateClap;
         return;
       }
@@ -438,7 +455,7 @@ class SoundEngine {
     out.gain.setValueAtTime(0.85, t);
     this.connectOutput(out, 0.38);
 
-    const f0 = 523.25; // C5
+    const f0 = 261.63; // C4（marimba.wav と同じ高さ）
 
     // 基音（温かな木の共鳴）
     const osc1 = ctx.createOscillator();
@@ -514,116 +531,51 @@ class SoundEngine {
     });
   }
 
-  /**
-   * 長押し持続音：澄んだ篠笛／温かい木管ハーモニー（自然なビブラート＋ホール残響）
-   */
-  public startHoldTone(isTeacher = false): void {
-    this.stopHoldTone(false);
+  /** 打音を残し、持続音はお手本と同じ単音で控えめに鳴らす。 */
+  private holdVoice(t: number) {
     const ctx = this.getContext();
-    const t = ctx.currentTime;
-
-    this.playTaikoDon(t, isTeacher);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1450, t);
-
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, t);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(isTeacher ? 0.16 : 0.22, t + 0.08);
+    gain.gain.linearRampToValueAtTime(0.095, t + 0.06);
+    osc.connect(gain);
+    this.connectOutput(gain, 0.12);
+    osc.start(t);
+    return { osc, gain };
+  }
 
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'sine';
-    const rootFreq = isTeacher ? 587.33 : 523.25; // D5 / C5
-    osc1.frequency.setValueAtTime(rootFreq, t);
-
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(rootFreq * 1.5, t); // 5度の澄んだ響き
-
-    const sub2 = ctx.createGain();
-    sub2.gain.setValueAtTime(0.28, t);
-
-    // 柔らかな自然ビブラート
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.setValueAtTime(4.8, t);
-    lfoGain.gain.setValueAtTime(3.2, t);
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc1.frequency);
-
-    osc1.connect(filter);
-    osc2.connect(sub2);
-    sub2.connect(filter);
-    filter.connect(gain);
-    this.connectOutput(gain, 0.45);
-
-    osc1.start(t);
-    osc2.start(t);
-    lfo.start(t);
-
-    this.holdNodes = { osc1, osc2, lfo, gain };
+  public startHoldTone(isTeacher = false): void {
+    this.stopHoldTone(false);
+    const t = (isTeacher ? undefined : this.playerHitAt) ?? this.getContext().currentTime;
+    this.playTaikoDon(t, isTeacher);
+    this.holdNodes = this.holdVoice(t);
   }
 
   /** 長押し持続音をなめらかに停止 */
   public stopHoldTone(completedSuccess = false): void {
     if (this.holdNodes && this.ctx) {
       const t = this.ctx.currentTime;
-      const { osc1, osc2, lfo, gain } = this.holdNodes;
-      try {
-        gain.gain.cancelScheduledValues(t);
-        gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), t);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-        osc1.stop(t + 0.08);
-        osc2.stop(t + 0.08);
-        lfo.stop(t + 0.08);
-      } catch {
-        // ignore
-      }
+      const { osc, gain } = this.holdNodes;
+      const value = gain.gain.value;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(Math.max(0.001, value), t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+      osc.stop(t + 0.08);
     }
     this.holdNodes = null;
-
-    if (completedSuccess) {
-      this.playBellNote(1046.5, 0.14, 0.28, 0);
-      this.playBellNote(1318.5, 0.12, 0.34, 0.055);
-    }
+    if (completedSuccess) this.playHitCue(0.046);
   }
 
   /** 指定長のお手本ホールド音（ずかん・先生お手本用） */
   public playScheduledHoldDemo(atTime: number, durationSec: number): void {
-    const ctx = this.getContext();
     this.playTaikoDon(atTime, true);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1400, atTime);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.001, atTime);
-    gain.gain.linearRampToValueAtTime(0.18, atTime + 0.06);
-    gain.gain.setValueAtTime(0.18, Math.max(atTime + 0.07, atTime + durationSec - 0.08));
-    gain.gain.exponentialRampToValueAtTime(0.0001, atTime + durationSec);
-
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(587.33, atTime);
-
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(880.0, atTime);
-    const sub2 = ctx.createGain();
-    sub2.gain.setValueAtTime(0.25, atTime);
-
-    osc1.connect(filter);
-    osc2.connect(sub2);
-    sub2.connect(filter);
-    filter.connect(gain);
-    this.connectOutput(gain, 0.42);
-
-    osc1.start(atTime);
-    osc2.start(atTime);
-    osc1.stop(atTime + durationSec + 0.03);
-    osc2.stop(atTime + durationSec + 0.03);
+    const { osc, gain } = this.holdVoice(atTime);
+    const end = atTime + Math.max(0.08, durationSec);
+    gain.gain.setValueAtTime(0.095, Math.max(atTime + 0.06, end - 0.08));
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    osc.stop(end + 0.03);
   }
 
   /** 透明感のあるクリスタルベル・グロッケン単音 */
@@ -805,19 +757,31 @@ class SoundEngine {
     osc3.stop(atTime + dur + 0.08);
   }
 
-  /** バッチリ判定の澄んだクリスタルベル音 */
-  public playPerfectSparkle(combo=0, release=false): void {
-    // A short pentatonic answer leaves the next attack clear.
-    const pitches=[1046.5,1174.66,1318.51,1567.98,1760];
-    const pitch=combo ? pitches[(combo-1)%pitches.length] : 1567.98;
-    this.playBellNote(pitch, combo%5===0 && combo>0 ? .045 : .078, .17, 0);
-    if(release) this.playBellNote(2093, .057, .27, .04);
+  /** 成功音は短い単音。打音に重なる残響と、コンボごとの音程変化を避ける。 */
+  private playHitCue(volume: number): void {
+    const ctx = this.getContext();
+    const t = this.playerHitAt ?? ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1046.5, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    osc.connect(gain);
+    this.connectOutput(gain, 0);
+    osc.start(t);
+    osc.stop(t + 0.10);
   }
 
-  /** 5コンボ・10コンボ節目の上品なグロッケン和音チャイム */
+  public playPerfectSparkle(combo=0, release=false): void {
+    // 長押し終了と節目では、すでに別の合図が鳴る。
+    if (release || (combo > 0 && combo % 5 === 0)) return;
+    this.playHitCue(0.038);
+  }
+
   public playComboMilestone(): void {
-    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
-    notes.forEach((f, idx) => this.playBellNote(f, 0.11, 0.35, idx * 0.045));
+    this.playBellNote(1046.5, 0.06, 0.16, Math.max(0, (this.playerHitAt ?? 0) - this.currentTime));
   }
 
   /** 結果画面の華やかなアコースティック・ファンファーレ＋銅鑼・花火（zzfx廃止） */

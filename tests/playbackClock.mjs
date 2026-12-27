@@ -19,7 +19,7 @@ eq(audibleTime({...ctx,getOutputTimestamp:()=>{throw Error('unsupported')},outpu
 eq(audibleTime({...ctx,state:'suspended'},7450,now,origin),12.2);
 // An input delayed by 180ms retains its original audio phase; dispatch latency isn't added to the rhythm.
 eq(audibleTime(ctx,7320,now,origin),11.92);
-assert(MAX_DISPATCH_GRACE_SEC===.250&&INPUT_DISPATCH_GRACE_SEC<MAX_DISPATCH_GRACE_SEC);
+assert(MAX_DISPATCH_GRACE_SEC===.550&&INPUT_DISPATCH_GRACE_SEC<MAX_DISPATCH_GRACE_SEC);
 
 // Both rendering and native audio input must retain the same continuous
 // performance/audio mapping when a browser briefly returns an empty timestamp.
@@ -42,15 +42,15 @@ assert(MAX_DISPATCH_GRACE_SEC===.250&&INPUT_DISPATCH_GRACE_SEC<MAX_DISPATCH_GRAC
  const third=advance(1060,false);
  eq(third-second,.052);
  eq(clock.event(1008,1060),second); // native event precedes the newest frame
- eq(clock.visualEvent(1015,1060),second);
- eq(clock.visualEvent(performance.timeOrigin+1015,1060),second);
+ eq(clock.laneEvent(1015,1060),second+.007);
+ eq(clock.laneEvent(performance.timeOrigin+1015,1060),second+.007);
  eq(clock.event(1034,1060),second+.026);
  const fourth=advance(1180,true);
  eq(fourth-first,.180);
  eq(clock.event(1000,1180),first);
- eq(clock.visualEvent(1001,1180),first);
+ eq(clock.laneEvent(1001,1180),first+.001);
  assert(Number.isNaN(clock.event(1000,1251)),'stale audio input cannot acquire another note');
- assert(Number.isNaN(clock.visualEvent(1000,1251)),'stale visual input cannot acquire another note');
+ assert(Number.isNaN(clock.laneEvent(1000,1251)),'stale visual input cannot acquire another note');
 }
 
 // Persistently invalid output timing still converges toward the latency
@@ -77,8 +77,7 @@ assert(MAX_DISPATCH_GRACE_SEC===.250&&INPUT_DISPATCH_GRACE_SEC<MAX_DISPATCH_GRAC
  eq(prev,src.currentTime-.005);
 }
 
-// At several actual frame cadences, choose the frame submitted before the
-// native press, even if multiple later frames have been rendered at dispatch.
+// Both input modes interpolate native time even across intervening frames.
 for(const fps of [15,30,60,120]){
  const src={currentTime:4,state:'running'};
  const clock=new PlaybackClock(src);
@@ -91,8 +90,21 @@ for(const fps of [15,30,60,120]){
  }
  const pressed=1000+frameMs*4.5;
  const dispatched=1000+frameMs*7;
- eq(clock.visualEvent(pressed,dispatched),recorded[4]);
+ eq(clock.laneEvent(pressed,dispatched),recorded[4]+frameMs/2000);
  eq(clock.event(pressed,dispatched),recorded[4]+frameMs/2000);
+}
+
+// The former 35ms frame threshold must not introduce a discontinuity.
+{
+ const src={currentTime:5,state:'running'};
+ const clock=new PlaybackClock(src);
+ clock.now(1000);
+ src.currentTime=5.12;
+ clock.now(1120);
+ eq(clock.laneEvent(1035,1120),5.035);
+ eq(clock.laneEvent(1036,1120),5.036);
+ eq(clock.laneEvent(performance.timeOrigin+1070,1120),5.07);
+ eq(clock.laneEvent(1120,1120),5.12);
 }
 
 // No display sample may survive a pause, even if its timestamp lies within
@@ -101,16 +113,57 @@ for(const fps of [15,30,60,120]){
  const src={currentTime:5,state:'running'};
  const clock=new PlaybackClock(src);
  eq(clock.now(3000),5);
- assert(Number.isNaN(clock.visualEvent(3251,3251)),'stale displayed frame ignored');
+ src.currentTime=5.251;
+ eq(clock.laneEvent(3251,3251),5.251); // stale frame, fresh input
+ eq(clock.laneEvent(3000,3251),5); // native input queued while no frame could run
+ assert(Number.isNaN(clock.laneEvent(3000,3551)),'stale input ignored');
  clock.reset();
- assert(Number.isNaN(clock.visualEvent(3001,3001)),'no pre-pause frame after reset');
+ assert(Number.isNaN(clock.laneEvent(3001,3001)),'no pre-pause frame after reset');
  src.currentTime=5.012;
  eq(clock.now(3100),5.012);
- eq(clock.visualEvent(3101,3101),5.012);
- assert(Number.isNaN(clock.visualEvent(3099,3101)));
+ src.currentTime=5.013;
+ eq(clock.laneEvent(3101,3101),5.013);
+ assert(Number.isNaN(clock.laneEvent(3099,3101)));
  src.state='suspended';
  assert(Number.isNaN(clock.event(3101,3101)));
- assert(Number.isNaN(clock.visualEvent(3101,3101)));
+ assert(Number.isNaN(clock.laneEvent(3101,3101)));
 }
 
-console.log('Output timestamp/latency continuity, native event interpolation, prior-frame alignment and pause reset OK');
+// A blocked main thread may deliver queued input before or after recovery.
+for(const gap of [300,400,450]) for(const frameFirst of [false,true]){
+ const src={currentTime:3,state:'running'};
+ const clock=new PlaybackClock(src);
+ clock.now(1000);
+ src.currentTime=3.065;
+ clock.now(1065);
+ src.currentTime=3.065+gap/1000;
+ if(frameFirst) clock.now(1065+gap);
+ eq(clock.laneEvent(1000,1065+gap),3);
+ eq(clock.event(1050,1065+gap),3.05);
+ if(!frameFirst) clock.now(1065+gap);
+ eq(clock.dispatchGraceSec,(gap+100)/1000);
+ for(let i=1;i<=16;i++){
+   src.currentTime+=.016;
+   clock.now(1065+gap+i*16);
+ }
+ eq(clock.dispatchGraceSec,INPUT_DISPATCH_GRACE_SEC);
+ assert(Number.isNaN(clock.laneEvent(1065+gap,1065+gap+256)),'no delayed replay during normal rendering');
+}
+console.log('Output timestamp/latency continuity, native event interpolation, stalled input and pause reset OK');
+
+// At 15 fps the next gap arrives before the previous queue deadline.
+{
+ const src={currentTime:1,state:'running'};
+ const clock=new PlaybackClock(src);
+ clock.now(1000);
+ for(let i=0;i<=30;i++){
+   const ms=1400+i*67;
+   src.currentTime=ms/1000;
+   clock.now(ms);
+   eq(clock.dispatchGraceSec,i<2 ? .5 : .167);
+   if(i>=2) assert(Number.isNaN(clock.event(ms-350,ms)));
+ }
+ src.currentTime+=.11;
+ for(let i=1;i<=7;i++) clock.now(3410+i*16);
+ eq(clock.dispatchGraceSec,INPUT_DISPATCH_GRACE_SEC);
+}

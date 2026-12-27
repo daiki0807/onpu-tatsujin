@@ -32,6 +32,10 @@ export function makeRipples(parent: THREE.Object3D, capacity = 6) {
   });
   let next = 0;
   return {
+    warmup(enabled: boolean) {
+      // All rings share geometry. The initial progress of 1 is transparent.
+      pool[0].mesh.visible = enabled;
+    },
     emit(color: number, x: number, y: number, z: number, radius: number, duration: number, power = 1) {
       const r = pool[next];
       next = (next + 1) % capacity;

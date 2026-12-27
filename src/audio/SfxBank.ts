@@ -111,21 +111,23 @@ class SfxBank {
       const rate = Math.max(0.1, opts.rate ?? 1);
       src.playbackRate.setValueAtTime(rate, ctx.currentTime);
 
-      const gain = ctx.createGain();
       const vol = Math.max(0.0001, opts.volume ?? 0.85);
+      // 音量調整済みの打音バスには音源を直接つなぐ。
+      const gain = vol === 1 && !opts.maxDuration ? null : ctx.createGain();
       const startAt = Math.max(ctx.currentTime, opts.atTime ?? ctx.currentTime);
-      gain.gain.setValueAtTime(vol, startAt);
-
-      src.connect(gain);
-      gain.connect(dest);
+      if (gain) {
+        gain.gain.setValueAtTime(vol, startAt);
+        gain.connect(dest);
+      }
+      src.connect(gain ?? dest);
       src.onended = () => {
         // Finished samples must not leave an ever-growing connected graph.
         src.onended = null;
-        try { onEnded?.(); } finally { src.disconnect(); gain.disconnect(); }
+        try { onEnded?.(); } finally { src.disconnect(); gain?.disconnect(); }
       };
       src.start(startAt);
 
-      if (opts.maxDuration && opts.maxDuration > 0.04) {
+      if (gain && opts.maxDuration && opts.maxDuration > 0.04) {
         const fadeEnd = startAt + opts.maxDuration;
         gain.gain.setValueAtTime(vol, Math.max(startAt, fadeEnd - 0.06));
         gain.gain.exponentialRampToValueAtTime(0.0001, fadeEnd);

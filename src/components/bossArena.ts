@@ -436,7 +436,8 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
       parts[node.name] = own(node.geometry);
     });
     // 部品が1つでも欠けていたら、空と床だけにする
-    if (closed || look.parts.some(name => !parts[name])) return;
+    if (closed) return;
+    if (look.parts.some(name => !parts[name])) { ready?.(); return; }
     look.build({
       parts, put, sprites, shader, own, add, paint, movable, storm: shared.storm.value, still,
       row: (geometry, places, { mirror = false, face = 'real', far = false } = {}) =>
@@ -444,9 +445,9 @@ export function mountArena(camera: THREE.PerspectiveCamera, model: string, ready
       tick: f => ticks.push(f),
     });
     arrange();
-  }, () => { /* 部品が届かなくても、空と床だけで遊べる */ });
+    ready?.();
+  }, () => { if (!closed) ready?.(); }); // 部品が届かなくても、空と床だけで遊べる
 
-  ready?.();
   return {
     layout() {
       podium.layout();

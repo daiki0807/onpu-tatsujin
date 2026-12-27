@@ -6,6 +6,7 @@ import { RuntimeTarget, VisualNoteItem } from '../types/music';
 export type LaneHitKind = 'perfect' | 'good' | 'release' | 'rest' | 'miss' | 'empty';
 
 export interface LaneFxHandle {
+  setPressed: (pressed: boolean) => void;
   trigger: (kind: LaneHitKind) => void;
 }
 
@@ -26,7 +27,6 @@ const SPARK_ANGLES: Record<LaneHitKind, number[]> = {
 interface JudgeTargetFxProps {
   judgeLineX: number;
   badgeSize: number;
-  isHoldingInput: boolean;
   isMobileLayout: boolean;
 }
 
@@ -35,7 +35,8 @@ interface JudgeTargetFxProps {
  */
 const JudgeTargetFx = React.memo(
   forwardRef<LaneFxHandle, JudgeTargetFxProps>(
-    ({ judgeLineX, badgeSize, isHoldingInput, isMobileLayout }, ref) => {
+    ({ judgeLineX, badgeSize, isMobileLayout }, ref) => {
+      const [isHoldingInput, setPressed] = useState(false);
       const [flashKind, setFlashKind] = useState<LaneHitKind | null>(null);
       const [bursts, setBursts] = useState<LaneBurst[]>([]);
       const flashTimerRef = useRef<number | null>(null);
@@ -43,6 +44,7 @@ const JudgeTargetFx = React.memo(
       const burstTimersRef = useRef<Set<number>>(new Set());
 
       useImperativeHandle(ref, () => ({
+        setPressed,
         trigger(kind: LaneHitKind) {
           setFlashKind(kind);
           if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
@@ -137,6 +139,7 @@ JudgeTargetFx.displayName = 'JudgeTargetFx';
 
 interface RhythmLaneProps {
   scrollWorldRef: React.RefObject<HTMLDivElement>;
+  holdFills: Map<RuntimeTarget, HTMLDivElement>;
   laneFxRef: React.RefObject<LaneFxHandle>;
   timingWindowRef?: React.RefObject<HTMLDivElement>;
   visuals: VisualNoteItem[];
@@ -147,7 +150,6 @@ interface RhythmLaneProps {
   pxPerBeat: number;
   judgeLineX: number;
   showGuide: boolean;
-  isHoldingInput: boolean;
   isMobileLayout: boolean;
   /** 判定更新時だけ再描画するための軽量バージョンカウンタ */
   renderTick: number;
@@ -160,6 +162,7 @@ interface RhythmLaneProps {
  */
 export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
   scrollWorldRef,
+  holdFills,
   laneFxRef,
   timingWindowRef,
   visuals,
@@ -170,7 +173,6 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
   pxPerBeat,
   judgeLineX,
   showGuide,
-  isHoldingInput,
   isMobileLayout,
 }) => {
 
@@ -213,7 +215,6 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
           ref={laneFxRef}
           judgeLineX={judgeLineX}
           badgeSize={badgeSize}
-          isHoldingInput={isHoldingInput}
           isMobileLayout={isMobileLayout}
         />
         {timingWindowRef && (
@@ -321,7 +322,13 @@ export const RhythmLane: React.FC<RhythmLaneProps> = React.memo(({
                     }`}
                     style={{ width: barWidth, paddingRight: badgeSize / 2 + 10 }}
                   >
-                    <div className="hold-tail-fill" style={{ width: `${prog * 100}%` }} />
+                    <div className="hold-tail-fill"
+                      ref={isHoldingNow ? node => {
+                        if (node) holdFills.set(primary, node);
+                        else holdFills.delete(primary);
+                      } : undefined}
+                      style={{ width: '100%', transformOrigin: 'left', transform: `scaleX(${prog})` }}
+                    />
                     <span className="hold-beats-chip">{v.durationBeats}はく</span>
                   </div>
                   <span className="lane-span-end hold-span-end" aria-hidden="true"

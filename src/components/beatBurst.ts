@@ -76,6 +76,10 @@ export function makeBeatBurst(parent:THREE.Object3D){
     paint.setXYZW(count++,dye.r,dye.g,dye.b,opacity);
   }
   return {
+    warmup(enabled:boolean){
+      mesh.visible=enabled;
+      geo.instanceCount=enabled ? 1 : 0; // initial shape and opacity are zero
+    },
     hit(x:number,kind:Accent,combo:number){
       const b=pool[cursor];
       cursor=(cursor+1)%pool.length;

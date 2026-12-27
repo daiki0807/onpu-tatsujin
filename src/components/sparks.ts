@@ -59,6 +59,9 @@ export function makeSparks(parent: THREE.Object3D, capacity: number, radius: num
   );
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // Compile the same instancing variant used by the first real strike.
+  mesh.setColorAt(0, new THREE.Color());
+  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
   mesh.count = 0;
   mesh.visible = false;
   parent.add(mesh);
@@ -68,6 +71,11 @@ export function makeSparks(parent: THREE.Object3D, capacity: number, radius: num
   const data = mesh.instanceMatrix.array;
   let active = 0;
   return {
+    // At creation the identity matrix gives a zero-size particle.
+    warmup(enabled: boolean) {
+      mesh.visible = enabled;
+      mesh.count = enabled ? 1 : 0;
+    },
     emit(color:number, duration:number, x:number,y:number,z:number, vx:number,vy:number,vz:number, size=1) {
       if (active === capacity) return;
       const p = pool[active++];

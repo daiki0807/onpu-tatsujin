@@ -986,6 +986,8 @@ button {
   box-shadow: 0 0 12px rgba(253, 224, 71, 0.45);
 }
 
+.game-screen[data-warming] .lane-scroll-world { visibility: hidden; }
+
 .lane-scroll-world {
   position: absolute;
   inset: 0;

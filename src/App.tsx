@@ -181,6 +181,13 @@ export const App: React.FC = () => {
       if (wipeLockRef.current) return;
       // 画面切替の短い演出中から取得を始める。未使用画面の一括先読みはしない。
       if(next.name!=='title')void screenLoaders[next.name]().catch(()=>{});
+      // Fetch the two small festival models during the transition, before WebGL setup.
+      if (next.name === 'game' && !guardianOf(next.chart)) {
+        void import('./game/modelPreload').then(({preloadModel}) => {
+          preloadModel('gate.glb');
+          preloadModel('stalls.glb');
+        }).catch(() => {}); // The stage can still load them directly.
+      }
       const carryFinisher = next.name === 'result' && soundKind === 'silent' && soundEngine.finisherPlaying;
       if (!carryFinisher) soundEngine.stopFinisher();
       if (soundKind === 'decide') soundEngine.playUiDecide();

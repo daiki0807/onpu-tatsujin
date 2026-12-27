@@ -21,12 +21,6 @@ export interface Stage {
 
 const smooth=THREE.MathUtils.smoothstep;
 
-/** 送った描画が終わるまで待つ。待たずに始めると、最初の1秒が止まって見える。 */
-function settle(renderer:THREE.WebGLRenderer) {
-  const gl=renderer.getContext();
-  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-}
-
 export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(40,1,.1,120);
@@ -64,6 +58,11 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
 
   let closed=false, stageDone=false, entered=false, announced=false;
   let compiling=false,compiled=false,firstFrame=false;
+  // Poll completion from later frames. readPixels here used to block the input
+  // thread until every outstanding shader and texture upload had finished.
+  let fence: WebGLSync | null = null;
+  let gl: WebGL2RenderingContext | undefined;
+  let submittedAt=0;
   let act:((t:number)=>void)|undefined;
   let home:THREE.Object3D|null=null;
   const rest:{o:THREE.Object3D;p:THREE.Vector3;r:THREE.Euler;s:THREE.Vector3;v:boolean}[]=[];
@@ -198,29 +197,33 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
       camera.projectionMatrix.elements[8]=-shot.s*(1-tall);
       camera.projectionMatrix.elements[9]=-shot.s*.62*tall;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-      if(!announced) {
-        if(model==='kaguraou'){
-          // Keep the loading UI alive until both shader compilation and the
-          // actual texture upload are finished. Do not run down the intro clock.
-          if(!compiling){
-            compiling=true;
-            renderer.compileAsync(scene,camera).then(()=>{if(!closed)compiled=true;},()=>{if(!closed)compiled=true;});
-            return;
-          }
-          if(!compiled)return;
-          if(!firstFrame){
-            renderer.render(scene,camera);settle(renderer);firstFrame=true;
-            return; // no duplicate draw and signal readiness on the next frame
-          }
-          announced=true;onReady();
-        }else{
-          announced=true; renderer.compile(scene,camera); renderer.render(scene,camera); settle(renderer); onReady();
-        }
+      if (announced) return;
+      if (!compiling) {
+        compiling=true;
+        renderer.compileAsync(scene,camera).then(()=>{compiled=true;},()=>{compiled=true;});
+        return;
       }
+      if (!compiled) return;
+      if (!firstFrame) {
+        renderer.render(scene,camera);
+        firstFrame=true;
+        gl=renderer.getContext() as WebGL2RenderingContext;
+        fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+        submittedAt=performance.now();
+        gl.flush();
+        return;
+      }
+      if (fence && gl) {
+        if (performance.now()-submittedAt<1200 && gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED) return;
+        gl.deleteSync(fence);
+        fence=null;
+      }
+      announced=true;
+      onReady();
     },
     render(renderer:THREE.WebGLRenderer) {
-      if(model==='kaguraou' && !announced){
-        if(!firstFrame)renderer.clear();
+      if (!announced) {
+        if (!firstFrame) renderer.clear();
         return;
       }
       if(entered) renderer.render(scene,camera); else renderer.clear();
@@ -234,6 +237,7 @@ export function makeEntrance(model:string,actor:Actor,onReady:()=>void) {
     },
     dispose() {
       closed=true;
+      if (fence) gl?.deleteSync(fence);
       clearTimeout(patience);
       fx.dispose();
       for(const x of trash) x.dispose();

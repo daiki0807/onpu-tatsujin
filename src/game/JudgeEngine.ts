@@ -1,3 +1,4 @@
+import { MAX_DISPATCH_GRACE_SEC } from './playbackClock';
 import { turnAt } from './responseTiming';
 import {guardianOf,judgeFight} from './guardians';
 import { makeDrill } from '../data/practiceCharts';
@@ -503,7 +504,7 @@ export class JudgeEngine {
     const currentBeat = elapsedSec / this.secPerBeat;
     // Native input timestamps may be delivered after a drawing frame. Wait a
     // little before finalizing automatic judgements, without moving note times.
-    const grace=Math.max(0,Math.min(.25,expirationGraceSec));
+    const grace=Math.max(0,Math.min(MAX_DISPATCH_GRACE_SEC,expirationGraceSec));
     const finalizedSec=elapsedSec-grace;
     let needsVisualRefresh = false;
 
@@ -532,8 +533,8 @@ export class JudgeEngine {
           }
           if (t.status === 'holding') {
             t.holdProgress = Math.min(1, Math.max(0, (elapsedSec - startSec) / durSec));
-            needsVisualRefresh = true;
             if (elapsedSec >= endSec) {
+              needsVisualRefresh = true;
               t.holdProgress = 1;
               t.status = 'judged';
               t.grade = 'perfect';
@@ -554,8 +555,11 @@ export class JudgeEngine {
       // --- プレイヤーの長押し満了チェック ---
       if (t.status === 'holding') {
         t.holdProgress=Math.min(1,Math.max(0,(elapsedSec-(t.holdStartedAtSec??startSec))/durSec));
-        needsVisualRefresh=true;
-        if(finalizedSec+EPSILON>=endSec) this.finishHold(t,endSec);
+        // バーの伸びは譜面のスクロールと同時に直接描画する。終了時だけ判定表示を更新。
+        if(finalizedSec+EPSILON>=endSec) {
+          this.finishHold(t,endSec);
+          needsVisualRefresh=true;
+        }
         continue;
       }
 

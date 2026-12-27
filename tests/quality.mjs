@@ -25,6 +25,33 @@ for(const ms of [120,300,600]) { const g=new QualityGovernor(0,false); let t=0; 
 assert.ok(run((t,i)=>i%3===2?100:16.7,0)[0]>0);
 assert.ok(run((t,i)=>i%4===3?140:16.7,0)[0]>0);
 for(const n of [5,6,7,8]) assert.ok(run((t,i)=>i%n===0?200:16.7,0)[0]>0,n+'コマに1回');
+// 10コマごとに100ms停止する場合、見た目を保てる最初の段で止める。
+assert.deepEqual(run((t,i)=>t===1 && i%10===0 ? 100 : 16.7,1),[2,1]);
+assert.deepEqual(run((t,i)=>i<65 && i%10===0 ? 100 : 16.7,1),[1,0]);
+// 30fps前後でも、100msの反復停止や1期間1度の長い停止を見逃さない。
+// 停止がなくなる段で止まり、30fps固定と誤認して元に戻さない。
+for(const [base,period,delay] of [[33.3,10,100],[33.3,40,300],[16.7,40,300],[16.7,30,150]]){
+  for(let phase=0;phase<period;phase++){
+    const cost=(_,i)=>i%period===phase?delay:base;
+    assert.deepEqual(run(cost,1),[3,2]);
+    assert.deepEqual(run((tier,i)=>tier===1?cost(tier,i):base,1),[2,1]);
+  }
+}
+assert.deepEqual(run((_,i)=>i===120?300:16.7,1),[1,0]);
+assert.deepEqual(run((_,i)=>i%40===0?1001:16.7,1),[1,0]);
+// 30fps固定と判定した後も、場面が重くなれば再び画質を調整。
+for(const [period,delay] of [[10,100],[40,300]]){
+  const governor=new QualityGovernor(1,true);
+  for(let i=0;i<1000;i++) governor.sample(i%period===0?delay:33.3);
+  assert.equal(governor.tier,3);
+}
+{
+  const governor=new QualityGovernor(1,false);
+  for(let i=0;i<1000;i++) governor.sample(33.3);
+  assert.equal(governor.tier,1);
+  for(let i=0;i<60;i++) governor.sample(100);
+  assert.equal(governor.tier,3);
+}
 // 最も軽い段でもまだ重いなら、重い画質へは戻さない
 assert.equal(run(t=>[60,59,58,57][t],0)[0],3);
 // 始まりに引っかかりが続いても、そのあと速ければ下げない
