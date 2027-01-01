@@ -4,8 +4,6 @@ import { attackName, formOf, type Guardian, type FightOutcome } from '../game/gu
 import type { CSSProperties } from 'react';
 import type { ChartBlock } from '../types/music';
 import { CATALOG_BY_KIND } from '../data/noteCatalog';
-import '../styles/battle.css';
-import '../styles/guardians.css';
 
 export type BossPhase = 'rhythm' | 'quiz' | 'finisher_ready' | 'finisher_firing' | 'ko';
 

@@ -8,7 +8,6 @@ import { loadModel } from '../game/modelPreload';
 import {stops,type Progress} from '../game/adventure';
 import {makeBunny} from './bunny';
 import {GameIcon} from './GameIcon';
-import '../styles/islands.css';
 
 export function IslandMap({p,play}:{p:Progress;play:(i:number)=>void}) {
   const host=useRef<HTMLDivElement>(null);

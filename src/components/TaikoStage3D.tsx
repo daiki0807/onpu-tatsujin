@@ -1,7 +1,6 @@
 import { PadContacts } from '../game/PadContacts';
 import { prefersReducedMotion } from '../game/motion';
 import { makeFestivalCheers } from './festivalCheers';
-import '../styles/rhythmFeedback.css';
 import { BossIntro } from './BossIntro';
 import { makeEntrance } from './entranceStage';
 import { playRange } from '../game/entrance';

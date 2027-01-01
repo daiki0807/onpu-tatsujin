@@ -15,7 +15,6 @@ import { HeaderBar } from './HeaderBar';
 import { makeBunny } from './bunny';
 import { mountTaiko, rebound } from './taikoModel';
 import { festivalEnvironment, prepareRenderer } from './stageLight';
-import '../styles/adventure.css';
 
 export type Tab = 'map'|'ear'|'pet'|'daily';
 const tabs = [['map','ぼうけん'],['ear','みみ'],['pet','きせかえ'],['daily','きょう']] as const;

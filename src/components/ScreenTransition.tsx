@@ -1,5 +1,4 @@
 import { GameIcon } from './GameIcon';
-import '../styles/wipe.css';
 
 export type WipePhase = 'idle' | 'in' | 'out';
 export type WipeScene = 'curtain' | 'gate' | 'sky';

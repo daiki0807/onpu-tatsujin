@@ -1,5 +1,4 @@
 import { SongJacket } from './SongJacket';
-import '../styles/deck.css';
 import { GameIcon, Stamp } from './GameIcon';
 import React, { useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../audio/SoundEngine';

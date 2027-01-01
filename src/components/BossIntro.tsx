@@ -4,7 +4,6 @@ import { PATIENCE_MS, STAMP, entrances, markSeen, type playRange } from '../game
 import { soundEngine } from '../audio/SoundEngine';
 import { BossPortrait } from './Adventure';
 import { R } from './RubyText';
-import '../styles/intro.css';
 
 const titles: Record<string,string> = {
   kaguraou:'神級　獅子神',

@@ -1,7 +1,6 @@
 import React from 'react';
 import type { PauseView } from '../audio/PauseControl';
 import { GameIcon } from './GameIcon';
-import '../styles/pause.css';
 
 interface PauseOverlayProps {
   view: PauseView;

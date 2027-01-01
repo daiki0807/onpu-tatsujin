@@ -1,0 +1,70 @@
+/* スマホだけの調整。ほかのCSSを上書きするので、index.ts では最後に読む。 */
+
+/* 切り欠きのよけはブラウザに任せる（index.html）。そのとき左右に出る余白の色。 */
+html{background:#17132c}
+
+/* 縦向き：もちの案内が「あそぶ！」に重ならない高さまで上げる。 */
+.foyer[data-tall] .mochi-guide{bottom:max(27%,calc(3 * var(--h) + 69px + 1.81 * max(24px,5 * var(--h))))}
+
+.foyer-copy .card-play{white-space:nowrap}
+
+/* 幅のせまい機種：地図の最低の高さから逆算された幅が、画面をはみ出さないようにする。 */
+@media(max-width:380px){
+  .archipelago .journey.islands{min-height:0}
+  .archipelago.adventure .island-guide{font-size:.7rem}
+}
+@media(max-width:350px){
+  .common-header .bgm-switch{padding-inline:8px}
+  .common-header .bgm-switch .game-icon{display:none}
+  .common-header .btn-back,.common-header .furigana-switch{font-size:.72rem}
+  .common-header .header-center-title{font-size:.8rem}
+  .common-header .app-mini-brand{font-size:.8rem;white-space:nowrap}
+  .select-screen .deck-tools button,.select-screen .deck-tools summary{font-size:.78rem;padding-inline:9px;white-space:nowrap}
+  .foyer{min-height:330px}
+  .title-screen .adv-tile{font-size:.6rem}
+}
+
+/* 横向き：高さがとても低い。 */
+@media(max-height:480px) and (orientation:landscape){
+  .common-header{padding-block:4px}
+
+  /* タイトルは1画面に収める。 */
+  .foyer{min-height:200px}
+  .title-screen .adventure-links{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px 8px 12px}
+  .title-screen .adv-tile{padding:4px 2px;font-size:clamp(.6rem,1.5vw,.8rem)}
+  .title-screen .adv-tile .game-icon{font-size:1.5rem}
+  .foyer:not([data-tall]) .foyer-copy{gap:6px}
+  .foyer:not([data-tall]) .foyer-copy .festival-logo-img{width:min(36vw,calc(84 * var(--h)))}
+  .foyer:not([data-tall]) .foyer-copy .card-play{width:min(34vw,230px);font-size:1.35rem;padding:.12em .4em}
+  .foyer:not([data-tall]) .foyer-help{min-height:32px;padding:2px 18px;font-size:.85rem;margin-top:4px}
+  .foyer:not([data-tall]) .mochi-guide{padding-block:2px}
+
+  /* 演奏：譜面のまわりを詰め、たたく太鼓の場所を残す。 */
+  .game-screen{position:relative}
+  .game-screen .game-topbar{height:40px;padding-block:2px}
+  .game-screen .song-progress-bar{height:4px}
+  .game-screen .game-hud-row{padding-block:2px;flex-wrap:nowrap}
+  .game-screen .lane-stage-container,.game-screen .rhythm-lane-wrap{padding-block:0}
+  .game-screen .lane-mobile .lane-track,.game-screen .lane-desktop .lane-track,.game-screen .lane-track{height:124px}
+  .game-screen .rhythm-status,.game-screen .rhythm-status .turn-guide{height:28px;min-height:28px}
+  .game-screen .taiko-3d-stage{min-height:0}
+  .game-screen .boss-hp{min-width:0;max-width:none;margin:0;flex:1 1 60px;gap:4px;font-size:12px}
+  .game-screen .boss-hp .game-icon{display:none}
+  .game-screen .player-hearts{gap:1px}
+  .game-screen .player-hearts svg{width:13px;height:13px}
+  .game-screen .beat-lamps{gap:2px}
+  .game-screen .score-combo-box{gap:4px}
+  .game-screen .combo-pill,.game-screen .score-pill{font-size:.68rem;padding:2px 5px}
+}
+/* 横幅に余裕があれば、拍・得点を上のバーの中央に重ねて1段減らす（曲名は省く）。 */
+@media(max-height:480px) and (min-width:640px) and (orientation:landscape){
+  .game-screen .game-song-badge{display:none}
+  /* 幅768px以上はPC用の部品になるので、左右のボタンの幅をスマホ用にそろえて重なりを防ぐ。 */
+  .game-screen .game-back-label{display:none}
+  .game-screen .game-topbar{padding-inline:8px}
+  .game-screen .pill-toggle{font-size:.68rem;padding:4px 7px;white-space:nowrap}
+  .game-screen .game-hud-row{
+    position:absolute;z-index:5;top:0;left:96px;right:184px;height:40px;padding:0 6px;
+    background:none;border:0;box-shadow:none;
+  }
+}

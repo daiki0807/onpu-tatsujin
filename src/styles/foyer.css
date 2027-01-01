@@ -57,7 +57,7 @@
  .title-screen .adv-tile .game-icon{font-size:1.82rem}
 }
 @media(max-width:620px){
- .foyer{min-height:460px}
+ .foyer{min-height:380px}
 }
  .foyer[data-tall] .foyer-copy{width:100%;justify-content:start;padding:calc(2 * var(--h)) 0;gap:calc(1 * var(--h))}
  .foyer[data-tall] .foyer-copy .festival-logo-img{width:min(75vw,calc(52 * var(--h)))}

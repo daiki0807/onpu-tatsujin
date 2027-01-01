@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } f
 import { soundEngine } from '../audio/SoundEngine';
 import titleLogo from '../assets/title-logo.webp';
 import { Progress } from '../game/adventure';
-import '../styles/foyer.css';
 import { GameIcon } from './GameIcon';
 import { HeaderBar } from './HeaderBar';
 import { MochiGuide } from './MochiGuide';

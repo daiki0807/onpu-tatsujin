@@ -10,6 +10,7 @@ import { AppSettings, GameResultData, InstrumentType, JudgeMode, NoteKind, Stage
 import type { Tab } from './components/Adventure';
 import { award, dayKey, emptyDay, levelOf, loadProgress, storeKey } from './game/adventure';
 import { canBattle, guardianOf } from './game/guardians';
+import { isOwnerLink, openAll } from './game/ownerPass';
 
 // 初回はタイトルの操作に必要なコードだけ。遷移先は画面を開く時点で読み込む。
 const screenLoaders = {
@@ -135,6 +136,17 @@ export const App: React.FC = () => {
     try { localStorage.setItem(storeKey, JSON.stringify(progress)); }
     catch { setFailed(true); }
   }, [progress]);
+  useEffect(() => {
+    const check = () => void isOwnerLink(window.location.hash).then(ok => {
+      if (!ok) return;
+      setProgress(openAll);
+      // 画面を見せたりURLを写したりしても、合言葉が残らないようにする。
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    });
+    check();
+    window.addEventListener('hashchange', check);
+    return () => window.removeEventListener('hashchange', check);
+  }, []);
   useEffect(() => {
     const rollover = () => setProgress(p => p.day === dayKey() ? p : {...p,...emptyDay()});
     const id = window.setInterval(rollover, 30000);
