@@ -241,11 +241,18 @@ export class JudgeEngine {
       const next=this.playerTargets[i+1];
       const end=t.startBeat+t.durationBeats;
       // 前の休符が、次の音符に許された早めの入力を失敗扱いしない。
+      const turn=turnAt(chart,t.startBeat);
       const endSec=end*this.secPerBeat-
-        (next && next.action!=='rest' && Math.abs(next.startBeat-end)<EPSILON
+        (turn?.type==='play' && Math.abs(turn.endBeat-end)<EPSILON
+          ? this.turnEndGraceSec(t.durationBeats) : next && next.action!=='rest' && Math.abs(next.startBeat-end)<EPSILON
           ? this.windows.get(next.id)!.goodSec : 0);
       this.restDeadlines.set(t.id,endSec);
     }
+  }
+
+  /** 自分の番の終わりぎわの幅。お手本の1拍目に合わせて少し早く触れても、失敗にしない。 */
+  private turnEndGraceSec(lastBeats=1):number {
+    return getJudgeWindows(this.judgeMode,Math.min(1,lastBeats)*this.secPerBeat).goodSec;
   }
 
   private pushPopup(text: string, grade: JudgementGrade | 'info', sec: number, details:FeedbackDetails={}): void {
@@ -408,6 +415,11 @@ export class JudgeEngine {
             return;
           }
         }
+      }
+      if(!target && turn?.type==='play' && turn.endBeat*this.secPerBeat-elapsedSec<=this.turnEndGraceSec()+EPSILON){
+        soundEngine.playTaikoDon();
+        this.callbacks.onHit?.('neutral');
+        return;
       }
       if(target){
         this.recordExtra(target.status==='holding'?'ながおし中の よぶんな音':target.grade==='miss'?'もう はんていしたよ':'もう たたいたよ',elapsedSec,target);

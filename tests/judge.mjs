@@ -405,3 +405,27 @@ for (const g of guardians) for (const mode of ['easy','normal']) {
     assert.equal(e.extraTaps,0);
   }
 }
+
+// 自分の番からお手本に移るとき：お手本の1拍目に合わせた少し早い打音は、休符の失敗にも余分な音にもしない。
+for (const g of guardians) for (const mode of ['easy','normal']) for (const turn of g.chart.banners.filter(b=>b.type==='play')) {
+  const spb=new JudgeEngine(g.chart,1,{},mode).secPerBeat, end=turn.endBeat*spb;
+  const lastOf=e=>e.targets.filter(t=>!t.isTeacher && t.startBeat>=turn.startBeat && t.startBeat<turn.endBeat).at(-1);
+  for (const early of [.02,.08]) {
+    const e=new JudgeEngine(g.chart,1,{},mode), last=lastOf(e);
+    if(last.action==='hold') continue;
+    if(last.action==='tap') { e.handlePressDown(last.startBeat*spb); e.handlePressUp(last.startBeat*spb+.01); }
+    if(last.action==='tap' && end-early-last.startBeat*spb<=getJudgeWindows(mode,last.durationBeats*spb).goodSec) continue;
+    const before=e.combo;
+    e.handlePressDown(end-early);
+    assert.equal(e.extraTaps,0,g.model+' turn end '+early);
+    assert(e.combo>=before);
+    e.update(end+.2);
+    assert.equal(last.grade,'perfect',g.model+' last of turn '+early);
+  }
+  const e=new JudgeEngine(g.chart,1,{},mode), last=lastOf(e);
+  if(last.action==='rest') {
+    e.handlePressDown((last.startBeat+.5)*spb);
+    assert.equal(last.grade,'miss','休符のまんなかは これまでどおり失敗');
+  }
+}
+console.log('Play to listen handoff: early demo-beat taps are neutral, mid-rest taps still miss');
