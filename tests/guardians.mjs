@@ -52,7 +52,6 @@ const ALLOWED=[['quarter','quarter_rest'],['half'],['eighth_pair'],['half_rest',
   ['dotted_half','dotted_quarter','eighth_single'],['eighth_rest','sixteenth_quad']];
 const plain=buildCallAndResponse([[{kind:'quarter',startBeat:0,durationBeats:4,guideText:'タン'}]]);
 assert.equal(plain.totalBeats,12); assert.equal(plain.formBeat,undefined);
-const HEARTS={ドンドン:5,ノビール:3,タタ丸:3,タコキング:3,ゴロウ:3,リュウガ:4,ツキカゲ:2,カグラオウ:2};
 let p=fresh();
 for(const g of guardians){
   const i=g.index;
@@ -97,7 +96,7 @@ for(const g of guardians){
     const broken=targets.map(t=>t.kind===g.focus && !t.subIndex?{...t,grade:'miss'}:t);
     assert(!judgeFight(g,broken,true).won);
     // プレイヤーのハート
-    assert.equal(g.hearts,HEARTS[g.name]);
+    assert.equal(g.hearts,3);
     assert.deepEqual(bossRules(g),[g.total+'こ中 '+g.goal+'こ せいこう ＋',g.skill+'（１回）','ハート'+g.hearts+'こが なくなると まけ']);
     assert.equal(result.fight.damage,0); assert(!result.fight.ko);
     const blocks=[...new Set(targets.filter(t=>!t.isTeacher).map(t=>t.visualId))];

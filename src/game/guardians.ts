@@ -35,7 +35,7 @@ const kaguraouChart:StageChart = {...chart('kaguraou','獅子神の大舞台','k
       subtitleSegments:[{text:'神級',ruby:'しんきゅう'},{text:'　れんだ・ながおし・うらはく'}]};
 
 const definitions = [
-  {name:'ドンドン',hearts:5,skill:'「うん」で バリア',attack:'まめまき',finish:'おまつり花火',
+  {name:'ドンドン',hearts:3,skill:'「うん」で バリア',attack:'まめまき',finish:'おまつり花火',
     chart:dondonChart, focus:'quarter_rest'},
   {name:'ノビール',hearts:3,skill:'２はく 長おし',attack:'のびのび火の玉',finish:'ひかり玉',
     chart:chart('nobiru','ちょうちん通り','lantern',88,['QQH','HQR','QHQ','RHQ']),focus:'half'},
@@ -45,11 +45,11 @@ const definitions = [
     chart:chart('takoking','海べのおまつり','wave',90,['QEP','W','QPQ','EEP']),focus:'half_rest'},
   {name:'ゴロウ',hearts:3,skill:'１はく半 のばして「タ」',attack:'かみなり太鼓',finish:'いなずま返し',
     chart:chart('goro','おしろの大ぶたい','castle',84,['DR','LeH','QLeQ','LeEQ']),focus:'dotted_quarter'},
-  {name:'リュウガ',hearts:4,skill:'「タカタカ」を ４つそろえる',attack:'青いほのお',finish:'でんせつの大合奏',
+  {name:'リュウガ',hearts:3,skill:'「タカタカ」を ４つそろえる',attack:'青いほのお',finish:'でんせつの大合奏',
     chart:chart('ryuga','でんせつの太鼓','dragon',80,['QEQR','HQR','QreQR','SQSR','SESQ','SSQR'],4),focus:'sixteenth_quad'},
-  {name:'ツキカゲ',hearts:2,skill:'「タカタカ」を ４つそろえる',attack:'九尾の月あらし',finish:'満月の大花火',
+  {name:'ツキカゲ',hearts:3,skill:'「タカタカ」を ４つそろえる',attack:'九尾の月あらし',finish:'満月の大花火',
     chart:chart('tsukikage','月夜の大決戦','tsukikage',104,['ESQR','HreS','LeSE','SPE','SreSE','ESLe','SSER','SSSS'],4),focus:'sixteenth_quad'},
-  {name:'カグラオウ',hearts:2,skill:'「タカタカ」を ４つそろえる',attack:'獅子のあらし',finish:'天地鳴動',
+  {name:'カグラオウ',hearts:3,skill:'「タカタカ」を ４つそろえる',attack:'獅子のあらし',finish:'天地鳴動',
     chart:kaguraouChart,
     focus:'sixteenth_quad'},
 ] as const;
