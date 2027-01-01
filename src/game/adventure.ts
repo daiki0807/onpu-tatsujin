@@ -1,4 +1,5 @@
 import {guardians,guardianOf,canBattle} from './guardians';
+import { HOLD_PERFECT_RATIO } from './responseTiming';
 import { buildCallAndResponse, PRACTICE_CHARTS } from '../data/practiceCharts';
 import type { GameResultData, StageChart } from '../types/music';
 
@@ -109,7 +110,7 @@ export function loadProgress():Progress {
 export function award(p:Progress,r:GameResultData) {
   const day=dayKey();
   const previous = day===p.day ? p.counts : emptyDay().counts;
-  const added=[r.taps,r.rests,r.holds.filter(h=>h.actual>=h.goal*.9).length,1,Number(!!r.chart.ear && !r.chart.original)];
+  const added=[r.taps,r.rests,r.holds.filter(h=>h.actual>=h.goal*HOLD_PERFECT_RATIO).length,1,Number(!!r.chart.ear && !r.chart.original)];
   const counts=previous.map((n,i)=>n+added[i]);
   const completed=missions(day).filter(m=>previous[m.index]<m.total && counts[m.index]>=m.total);
   const xp=10+completed.length*10;

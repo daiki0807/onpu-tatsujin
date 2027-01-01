@@ -22,7 +22,7 @@ const {outputFiles}=await build({
     }));
   }}],bundle:true,format:'esm',write:false
 });
-const {guardians,judgeFight,JudgeEngine,PlaybackClock,getJudgeWindows,soundEngine,PRACTICE_CHARTS,SONG_CHARTS,adventureChart,listenChart}=
+const {guardians,judgeFight,JudgeEngine,PlaybackClock,getJudgeWindows,openingEarlySec,soundEngine,PRACTICE_CHARTS,SONG_CHARTS,adventureChart,listenChart}=
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 
 /** 入力時刻と配送時刻を分離。描画は独立した15〜60fps。offsetは補正後に残るズレ。 */
@@ -112,7 +112,7 @@ for(const mode of ['easy','normal']){
   }
   {
     const e=new JudgeEngine(simple('S'),1,{},mode);
-    tap(e)(-perfectSec-.001);
+    tap(e)(-openingEarlySec({perfectSec,goodSec})-.001);
     assert.equal(e.score,0);
     tap(e)(-.00023);
     assert.equal(e.targets[0].grade,'perfect','continuous chart first onset tolerates tiny early clock rounding');
@@ -130,7 +130,7 @@ for(const mode of ['easy','normal']){
     const e=new JudgeEngine(simple('S'),1,{},mode);
     // input arrived after a frame would have expired its real time, but is still in bounded grace.
     e.update(n+goodSec+.04,.08);
-    tap(e)(n+goodSec-.01);
+    tap(e)(n+goodSec-.005);
     assert.equal(e.targets[1].grade,'good');
     assert.equal(e.targets[0].grade,'miss');
     assert.equal(e.combo,1,'older miss precedes next hit');
@@ -140,7 +140,7 @@ for(const mode of ['easy','normal']){
   {
     const e=new JudgeEngine(simple('S'),1,{},mode);
     e.update(n+goodSec+.19,.25);
-    tap(e)(n+goodSec-.01);
+    tap(e)(n+goodSec-.005);
     assert.equal(e.targets[1].grade,'good','adaptive hitch grace preserves original correct timestamp');
     e.update(2*n+goodSec+.551,1);
     assert.equal(e.targets[2].grade,'miss','grace remains bounded to 550ms');
@@ -167,7 +167,7 @@ for(const mode of ['easy','normal']){
     tap(e)(spb-.005);
     assert.equal(e.targets[0].grade,'miss','late-dispatched strike inside a rest is still a miss');
   }
-  for(const [ratio,grade] of [[.79,'miss'],[.8,'good'],[.89,'good'],[.9,'perfect'],[1,'perfect']]){
+  for(const [ratio,grade] of [[.69,'miss'],[.7,'good'],[.84,'good'],[.85,'perfect'],[1,'perfect']]){
     const e=new JudgeEngine(simple('H'),1,{},mode);
     tap(e)(0);e.handlePressUp(2*spb*ratio);
     assert.equal(e.targets[0].grade,grade,mode+' hold '+ratio);
@@ -217,8 +217,8 @@ for(const mode of ['easy','normal']){
 
 for(const mode of ['easy','normal']){
   const {perfectSec,goodSec}=getJudgeWindows(mode,1);
-  assert.equal(perfectSec,mode==='easy'?.045:.035);
-  assert.equal(goodSec,mode==='easy'?.140:.105);
+  assert.equal(perfectSec,mode==='easy'?.070:.050);
+  assert.equal(goodSec,mode==='easy'?.180:.140);
   for(const sign of [-1,1]){
     for(const [delta,grade,points] of [[perfectSec,'perfect',100],[perfectSec+.001,'good',60],[goodSec,'good',60]]){
       const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
@@ -232,8 +232,9 @@ for(const mode of ['easy','normal']){
     }
     const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
     assert.deepEqual(e.visualTimingWindow(1),{perfectSec,goodSec});
-    assert.deepEqual(e.visualTimingWindow(-perfectSec+.001),{perfectSec,goodSec:perfectSec});
-    assert.equal(e.visualTimingWindow(-perfectSec-.001),undefined);
+    const openSec=openingEarlySec({perfectSec,goodSec});
+    assert.deepEqual(e.visualTimingWindow(-openSec+.001),{perfectSec,goodSec:openSec});
+    assert.equal(e.visualTimingWindow(-openSec-.001),undefined);
     tap(e)(1+sign*(goodSec+.001));
     assert.equal(e.latestPopup.outcome,'extra');
     assert.equal(e.latestPopup.grade,'miss');
@@ -278,7 +279,7 @@ for(const mode of ['easy','normal']){
   assert.equal(e.buildResultData().missCount,1,'extra repeats do not multiply the rest miss');
   assert.equal(e.buildResultData().timing.sampleCount,2,'rests and extras not treated as successful strike timing');
 }
-for(const [length,grade] of [[.79,'miss'],[.8,'good'],[1,'perfect']]){
+for(const [length,grade] of [[.69,'miss'],[.7,'good'],[1,'perfect']]){
   const startHits=[],completed=[];
   const e=new JudgeEngine(simple('H',60),1,{onHit:g=>startHits.push(g),onHoldComplete:g=>completed.push(g)});
   soundEngine.sparks.length=0;
@@ -324,7 +325,7 @@ for(const [length,grade] of [[.79,'miss'],[.8,'good'],[1,'perfect']]){
 console.log(charts.length+' charts: symmetric timing, 15/60fps identical score, bounded late input, nonoverlapping denser notes, truthful hold/rest, scheduled demos, separate extra taps and exact timing feedback OK');
 
 for(const mode of ['easy','normal']){
-  for(const offset of [-.16,.16]){
+  for(const offset of [-.2,.2]){
     const e=new JudgeEngine(simple('QQQ',60),1,{},mode);
     e.handlePressDown(1+offset);
     assert.equal(e.score,0,'visibly distant note must not be accepted');
@@ -357,16 +358,16 @@ for(const mode of ['easy','normal']){
     assert.equal(e.extraTaps,1,'duplicate still rejected');
     assert.equal(e.targetMap.get(second.visualId+'-2').status,'pending');
   }
-  for(const ratio of [.79,.8,.89,.9]){
+  for(const ratio of [.69,.7,.84,.85]){
     const e=new JudgeEngine(simple('H',60),1,{},mode);
     e.handlePressDown(laneTime(0,80));
     e.handlePressUp(laneTime(2*ratio,120));
-    assert.equal(e.targets[0].grade,ratio<.8?'miss':ratio<.9?'good':'perfect');
+    assert.equal(e.targets[0].grade,ratio<.7?'miss':ratio<.85?'good':'perfect');
   }
   const e=new JudgeEngine(simple('QRQ',60),1,{},mode);
   e.handlePressDown(laneTime(1,100));
   assert.equal(e.targets[1].grade,'miss','rest start is still a rest during a hitch');
-  e.handlePressDown(laneTime(2.16,160));
+  e.handlePressDown(laneTime(2.2,160));
   assert.equal(e.extraTaps,1,'stale frame cannot save a late strike');
   assert.equal(e.targets[2].status,'pending');
 }

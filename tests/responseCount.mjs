@@ -15,7 +15,7 @@ const {outputFiles}=await build({
   }));}}],bundle:true,format:'esm',write:false
 });
 const {HANDOFF,turnAt,handoffStep,roundAt,guardians,adventureChart,listenChart,JudgeEngine,
-  PRACTICE_CHARTS,makeDrill,SONG_CHARTS,buildCustomStageChart,getJudgeWindows}=await import(
+  PRACTICE_CHARTS,makeDrill,SONG_CHARTS,buildCustomStageChart,getJudgeWindows,openingEarlySec}=await import(
   'data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 assert.deepEqual([...HANDOFF],['1','2','3','はい！']);
 const practice=PRACTICE_CHARTS[0];
@@ -58,15 +58,16 @@ for(const chart of charts){
       const prev=[...e.targets].reverse().find(t=>t.startBeat<first.startBeat && !t.isTeacher);
       const spacing=Math.min(first.durationBeats,next?next.startBeat-first.startBeat:Infinity,prev?first.startBeat-prev.startBeat:Infinity)*spb;
       const {perfectSec,goodSec}=getJudgeWindows('easy',spacing,first.action==='hold'?first.durationBeats*spb:Infinity);
-      for(const early of [.00023,perfectSec*.9,perfectSec+.001,goodSec-.001,goodSec+.001]){
+      const openSec=openingEarlySec({perfectSec,goodSec});
+      for(const early of [.00023,perfectSec*.9,perfectSec+.001,openSec-.001,openSec+.001,goodSec+.001]){
         const edge=new JudgeEngine(chart,tempo);
         const note=edge.targets.find(t=>!t.isTeacher && t.startBeat===play.startBeat);
         edge.handlePressDown(down-early);
-        const accepts=early<=perfectSec && note.action!=='rest';
+        const accepts=early<=openSec && note.action!=='rest';
         assert.equal(note.status,accepts?(note.action==='hold'?'holding':'judged'):'pending');
         if(accepts){
           if(note.action==='hold')edge.handlePressUp(down+note.durationBeats*spb);
-          assert.equal(note.grade,'perfect');
+          assert.equal(note.grade,early<=perfectSec?'perfect':'good');
         } else {
           assert.equal(edge.score,0);
           if(note.action==='rest'){

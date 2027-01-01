@@ -1,7 +1,7 @@
 import { buildCallAndResponse, PRACTICE_CHARTS } from '../data/practiceCharts';
 import { CATALOG_BY_KIND } from '../data/noteCatalog';
 import type { NoteKind, RuntimeTarget, StageChart } from '../types/music';
-import { roundAt } from './responseTiming';
+import { HOLD_GOOD_RATIO, roundAt } from './responseTiming';
 import { dondonChart } from './dondon';
 
 const rhythm: Record<string,NoteKind> = {
@@ -69,7 +69,7 @@ export function guardianOf(chart:StageChart) {
 // must also meet the shared duration threshold for a successful grade.
 export function judgeFight(g:Guardian,targets:RuntimeTarget[],ended:boolean) {
   const ok=(t:RuntimeTarget)=>t.status==='judged' && t.grade && t.grade!=='miss'
-    && (t.action!=='hold' || (t.heldBeats??0)+1e-8>=t.durationBeats*.8);
+    && (t.action!=='hold' || (t.heldBeats??0)+1e-8>=t.durationBeats*HOLD_GOOD_RATIO);
   let guards=0,taps=0,skills=0;
   // ボスの攻撃が当たったブロック：自分の番で判定済みの失敗。1ブロック1ダメージ。
   const hurt=new Set<string>();

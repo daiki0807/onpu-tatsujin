@@ -1,5 +1,5 @@
 import { MAX_DISPATCH_GRACE_SEC } from './playbackClock';
-import { turnAt } from './responseTiming';
+import { HOLD_GOOD_RATIO, HOLD_PERFECT_RATIO, turnAt } from './responseTiming';
 import {guardianOf,judgeFight} from './guardians';
 import { makeDrill } from '../data/practiceCharts';
 import { soundEngine } from '../audio/SoundEngine';
@@ -17,17 +17,20 @@ import {
 } from '../types/music';
 
 const EPSILON = 1e-8;
-const HOLD_GOOD_RATIO = .8;
-const HOLD_PERFECT_RATIO = .9;
 
 export function getJudgeWindows(mode: JudgeMode, spacingSec = Infinity, holdDurationSec = Infinity) {
   // A dense rhythm has less room between strikes. The windows must not overlap,
   // even if a preceding note was missed or the same pad was struck twice.
   const easy = mode !== 'normal';
   return {
-    perfectSec: Math.min(easy ? .045 : .035, spacingSec * (easy ? .33 : .26), holdDurationSec * .09),
-    goodSec: Math.min(easy ? .140 : .105, spacingSec * (easy ? .49 : .45), holdDurationSec * .18),
+    perfectSec: Math.min(easy ? .070 : .050, spacingSec * (easy ? .42 : .33), holdDurationSec * .09),
+    goodSec: Math.min(easy ? .180 : .140, spacingSec * (easy ? .49 : .47), holdDurationSec * .18),
   };
+}
+
+/** 準備カウント中に、最初の1音の早打ちとして受け付ける幅。◎だけに限ると、少し早い1音目が無視されてミスになる。 */
+export function openingEarlySec({perfectSec,goodSec}: ReturnType<typeof getJudgeWindows>) {
+  return Math.max(perfectSec,goodSec*.7);
 }
 
 const ALL_KINDS: NoteKind[] = [
@@ -302,7 +305,7 @@ export class JudgeEngine {
       ? turn.endBeat : !this.chart.banners?.length && elapsedSec<0 ? 0 : undefined;
     if(firstBeat===undefined) return;
     const target=this.playerTargets.find(t=>t.startBeat===firstBeat && t.action!=='rest');
-    if(target && firstBeat*this.secPerBeat-elapsedSec<=this.windows.get(target.id)!.perfectSec+EPSILON) return target;
+    if(target && firstBeat*this.secPerBeat-elapsedSec<=openingEarlySec(this.windows.get(target.id)!)+EPSILON) return target;
   }
 
   /** The two widths in the lane use the same thresholds as the actual judge. */
@@ -313,7 +316,7 @@ export class JudgeEngine {
       const opening=this.openingTarget(elapsedSec);
       if(!opening)return;
       const win=this.windows.get(opening.id)!;
-      return {perfectSec:win.perfectSec, goodSec:win.perfectSec};
+      return {perfectSec:win.perfectSec, goodSec:openingEarlySec(win)};
     }
     let nearest:RuntimeTarget|undefined, distance=Infinity;
     for (const t of this.playerTargets) {
@@ -336,7 +339,7 @@ export class JudgeEngine {
     const outsidePlay=(this.chart.banners?.length && turn?.type!=='play') || elapsedSec<0 || elapsedSec>=this.chart.totalBeats*this.secPerBeat;
     let opening:RuntimeTarget|undefined;
     if(outsidePlay){
-      // Accept a nearly exact first strike during the countdown, but not
+      // Accept a slightly early first strike during the countdown, but not
       // extra taps on its preceding subdivisions.
       opening=this.openingTarget(elapsedSec);
       if(!opening){

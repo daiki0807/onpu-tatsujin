@@ -1,3 +1,4 @@
+import { HOLD_PERFECT_RATIO } from '../game/responseTiming';
 import { prefersReducedMotion } from '../game/motion';
 import { ResultFireworks } from './ResultFireworks';
 import { GameIcon } from './GameIcon';
@@ -120,7 +121,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const holdTotal = holdStats.reduce((a, b) => a + b.total, 0);
   const holdPerfect = holdStats.reduce((a, b) => a + b.perfect, 0);
 
-  const shortHold = result.holds.some(h=>h.actual < h.goal*.9);
+  const shortHold = result.holds.some(h=>h.actual < h.goal*HOLD_PERFECT_RATIO);
   const weakest = appearedStats
     .filter((s) => s.miss > 0 || s.good > s.perfect)
     .sort((a, b) => (a.perfect + a.good * 0.5) / a.total - (b.perfect + b.good * 0.5) / b.total)[0];
@@ -207,7 +208,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             <h3>のばした ながさ</h3>
             <small>１めもりは １はく。音が終わるまでを はかるよ。</small>
             {result.holds.map(({goal,actual},i)=><div key={i}>
-              <b>{i+1}つめ　{actual<goal*.9?'もう少し のばそう':actual>goal*1.1?'はじめのタイミングを あわせよう':'いいながさ！'}</b>
+              <b>{i+1}つめ　{actual<goal*HOLD_PERFECT_RATIO?'もう少し のばそう':actual>goal*1.1?'はじめのタイミングを あわせよう':'いいながさ！'}</b>
               <label>おてほん<span><i style={{width:goal*25+'%'}}/></span>{goal} はく</label>
               <label>じぶん<span><i style={{width:Math.min(100,actual*25)+'%'}}/></span>{actual.toFixed(1)} はく</label>
             </div>)}
